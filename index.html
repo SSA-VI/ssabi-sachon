@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>싸비삼촌</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0d17; --bg2:#10131f; --panel:#151927; --panel2:#1b2032; --line:#262c42; --line2:#323a56;
+    --text:#eef0f8; --sub:#8f96b3; --dim:#636a88;
+    --accent:#7c5cff; --accent2:#22d3ee; --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:14px}
+  a{color:var(--accent2)}
+  /* 상단 바 */
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap;
+    background:rgba(11,13,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .logo{display:flex;align-items:center;gap:8px}
+  .logo .mark{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:14px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .logo h1{margin:0;font-size:15px;letter-spacing:-.3px}
+  .pills{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--sub);display:flex;align-items:center;gap:6px}
+  .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+  .pill.ok{color:var(--text)} .pill.ok::before{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  /* 배치: 왼쪽 = 정답·문제 (제일 중요), 오른쪽 = 화면·설정 */
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:12px;padding:12px 14px;align-items:start}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+  .card h2{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:8px}
+  .card h2 small{font-weight:400;color:var(--dim);margin-left:auto}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .row>.grow{flex:1}
+  /* 버튼·입력 */
+  button,.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;
+    padding:7px 11px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap;transition:border-color .15s,background .15s}
+  button:hover,.btn:hover{border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  .primary{background:linear-gradient(135deg,var(--accent),#5b8cff);border:none;color:#fff;font-weight:700}
+  .primary:hover{filter:brightness(1.08)}
+  .ghost{background:transparent}
+  .small{padding:5px 9px;font-size:12px}
+  .big{width:100%;padding:13px;font-size:16px;border-radius:11px}
+  kbd{font-size:11px;border:1px solid rgba(255,255,255,.5);border-radius:5px;padding:1px 6px;margin-left:8px;opacity:.85;font-family:inherit}
+  input[type=file]{display:none}
+  input[type=text],input[type=password],input[type=number],textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:7px 10px;font:inherit}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  input[type=number]{width:110px}
+  textarea{min-height:52px;resize:vertical;font-size:15px;line-height:1.5}
+  label{color:var(--sub);user-select:none;cursor:pointer}
+  input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;vertical-align:-2px;margin-right:6px}
+  .check{display:block;margin:4px 0}
+  .hint{color:var(--dim);font-size:12px;line-height:1.5;margin:6px 0 0}
+  .field{margin-top:10px}
+  .field>.lab{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px;margin-bottom:5px}
+  .field>.lab small{color:var(--dim);margin-left:auto}
+  .sep{height:1px;background:var(--line);margin:12px 0}
+  details{margin-top:10px}
+  details summary{cursor:pointer;color:var(--sub);font-size:12px}
+  /* 정답 */
+  #answer{position:relative;border-radius:16px;padding:16px;text-align:center;background:linear-gradient(180deg,#171b2c,#11141f);border:1px solid var(--line2)}
+  #answer.found{border-color:rgba(52,211,153,.7);box-shadow:0 0 0 1px rgba(52,211,153,.25),0 8px 30px rgba(52,211,153,.12)}
+  #answer.wait{border-color:rgba(251,191,36,.6)}
+  #ansNum{font-size:58px;font-weight:900;line-height:1;letter-spacing:-2px;color:#fff}
+  #answer.found #ansNum{color:#6ee7b7}
+  #ansText{font-size:21px;font-weight:800;margin-top:6px}
+  #ansFrom{font-size:12px;color:var(--sub);margin-top:6px}
+  #gptLine{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2);font-size:13px;color:#a5d8ff}
+  #gptLine:empty{display:none}
+  #gptLine b{font-size:15px;color:#e0f2ff}
+  #chatRow{margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #chatText{font-size:13px;padding:5px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line2)}
+  /* 문제·보기 */
+  #qnum{display:inline-block;font-size:12px;font-weight:700;color:var(--accent2);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.3);padding:1px 9px;border-radius:999px}
+  #choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #choices button{text-align:left;padding:10px 12px;font-size:15px;border-radius:10px;background:var(--bg);white-space:normal}
+  #choices button.ans{background:rgba(52,211,153,.2);border-color:var(--ok);font-weight:800;color:#d1fae5}
+  #status{margin-top:8px;font-size:12px;color:var(--sub);padding:6px 9px;border-radius:8px;background:var(--bg)}
+  #status:empty{display:none}
+  #status.err{color:var(--bad)}
+  /* 미리보기 */
+  #stage{position:relative;background:#06070d;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:120px;cursor:crosshair;user-select:none;margin-top:8px}
+  #stage.picking{outline:2px dashed var(--accent2);outline-offset:2px}
+  #stage video,#stage canvas#still{display:block;width:100%;height:auto}
+  #still{display:none}
+  #sel{position:absolute;border:2px solid var(--accent2);background:rgba(34,211,238,.1);display:none;pointer-events:none;border-radius:4px}
+  .navbox{position:absolute;border:2px solid var(--warn);background:rgba(251,191,36,.12);display:none;pointer-events:none;border-radius:4px;font-size:10px;color:var(--warn)}
+  .navbox span{position:absolute;top:-15px;left:0;white-space:nowrap;background:rgba(0,0,0,.6);padding:0 3px;border-radius:3px}
+  /* 영역 지정 중: 미리보기를 창 가득 크게 */
+  #stage.big{position:fixed;inset:54px 12px 12px;z-index:50;margin:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#05060b;outline:2px dashed var(--accent2);outline-offset:-2px}
+  #stage.big video,#stage.big canvas#still{width:auto;height:auto;max-width:100%;max-height:100%}
+  #pickBox{position:absolute;border:2px dashed #fff;background:rgba(124,92,255,.25);display:none;pointer-events:none;border-radius:3px}
+  #pickBanner{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:51;display:none;align-items:center;gap:10px;background:var(--accent);color:#fff;padding:8px 14px;border-radius:10px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+  #pickBanner button{padding:4px 10px;font-size:12px}
+  #boxChat{border-color:var(--accent2);background:rgba(34,211,238,.12);color:var(--accent2)}
+  #empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--dim);text-align:center;padding:10px;font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);background:var(--bg)}
+  .chip.ok{border-color:rgba(52,211,153,.5);color:#a7f3d0}
+  .dbg{display:block;max-width:100%;margin-top:8px;border-radius:8px;background:#fff}
+  /* 설정 탭 */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px -4px 10px;overflow-x:auto}
+  .tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;color:var(--sub);padding:8px 10px}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:700}
+  .tabpanel{display:none}
+  .tabpanel.on{display:block}
+  .navrow{display:grid;grid-template-columns:62px 1fr auto auto;gap:6px;align-items:center;margin-top:6px}
+  .navrow b{font-size:13px}
+  footer{color:var(--dim);font-size:11px;text-align:center;padding:2px 14px 14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="mark">삼</div><h1>싸비삼촌</h1></div>
+  <div class="pills">
+    <span class="pill" id="chipGame">게임 화면 꺼짐</span>
+    <span class="pill" id="chipGpt">GPT 꺼짐</span>
+    <span class="pill" id="chipDbTop">내 족보 0</span>
+  </div>
+  <button id="btnBuyTop" class="small" title="OpenAI API 크레딧 구매(충전) 창을 바로 띄워요">💳 API 충전</button>
+  <button id="openConfig" class="small">설정</button>
+  <button id="btnMini" class="primary small" title="게임 위에 항상 떠 있는 작은 창">▣ 미니 창</button>
+</header>
+
+<div id="pickBanner"><span id="pickMsg">영역을 드래그하세요</span><button id="pickCancel">취소 (ESC)</button></div>
+<main>
+  <!-- 왼쪽: 정답 + 문제 -->
+  <div class="stack">
+    <div id="answer">
+      <div id="ansNum">-</div>
+      <div id="ansText">문제를 인식하면 정답이 여기에 나와요</div>
+      <div id="ansFrom"></div>
+      <div id="gptLine"></div>
+      <div id="buyRow" style="display:none;margin-top:10px">
+        <button id="btnBuyAns" class="primary">💳 OpenAI 크레딧 구매 창 열기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <button id="btnGo" class="primary big">문제 인식하기<kbd>Space</kbd></button>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="auto">자동 인식 (화면이 바뀔 때만 · 같은 문제는 한 번만)</label>
+      <div id="status"></div>
+
+      <div class="field">
+        <div class="lab"><span id="qnum">문제</span><small>틀린 글자를 고치면 다음부터 자동 교정</small></div>
+        <textarea id="question" placeholder="인식된 문제가 여기에 나와요"></textarea>
+      </div>
+      <div class="field">
+        <div class="lab">보기<small>정답 보기를 누르면 내 족보에 저장</small></div>
+        <div id="choices"></div>
+        <div class="row" style="margin-top:6px"><button id="editChoices" class="small ghost">보기 글자 수정</button></div>
+      </div>
+      <details>
+        <summary>GPT에게 보낼 내용 · 다시 묻기</summary>
+        <textarea id="query" style="min-height:90px;font-size:13px;margin-top:6px"></textarea>
+        <div class="row" style="margin-top:6px">
+          <button id="btnAsk">GPT에게 다시 묻기</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 오른쪽: 화면 + 설정 -->
+  <div class="stack">
+    <div class="card">
+      <h2>게임 화면<small>게임 창만 공유해도 돼요</small></h2>
+      <div class="row">
+        <button id="btnGame" class="primary grow">게임 화면 공유</button>
+        <label class="btn" for="file">이미지 열기</label>
+        <input type="file" id="file" accept="image/*">
+      </div>
+      <div id="stage">
+        <video id="video" muted playsinline></video>
+        <canvas id="still"></canvas>
+        <div id="sel"></div>
+        <div id="pickBox"></div>
+        <div id="empty"><div style="font-size:24px;opacity:.6">🖥️</div>게임 화면을 공유하면 여기에 보여요<br>(이미지 붙여넣기 Ctrl+V도 돼요)</div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span style="color:var(--sub);font-size:12px">문제 칸</span>
+        <button id="btnRegionAll" class="small">자동 찾기</button>
+        <button id="btnRegion" class="small">직접 지정</button>
+      </div>
+      <p class="hint" id="regionInfo">파란 문제 칸을 자동으로 찾아요. 잘 못 찾으면 「직접 지정」으로 드래그하세요.</p>
+      <details>
+        <summary>OCR이 보는 이미지 (문제 해결용)</summary>
+        <canvas id="dbgGame" class="dbg"></canvas>
+      </details>
+    </div>
+
+    <div class="card" id="settingsCard">
+      <div class="tabs" role="tablist">
+        <button data-tab="tabGpt" class="on">GPT·비용</button>
+        <button data-tab="tabData">족보</button>
+      </div>
+
+      <!-- GPT -->
+      <div class="tabpanel on" id="tabGpt">
+        <label class="check"><input type="checkbox" id="gptOn">인식하면 GPT에게 바로 물어보기</label>
+        <div class="field" id="connectionSettings">
+          <div class="lab"><label for="apiKeyInput">API 키</label><small><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">키 관리 ↗</a></small></div>
+          <input type="password" id="apiKeyInput" placeholder="새 API 키 붙여넣기" autocomplete="off" spellcheck="false">
+          <div class="row" style="margin-top:6px"><button id="keyApply" class="primary small">키 적용</button><button id="keyShow" class="small">표시</button><button id="keyClear" class="small">키 제거</button></div>
+          <p class="hint" id="keyState" role="status">키 상태 확인 중</p>
+          <div class="row" style="margin-top:8px"><button id="btnBuy" class="primary small">💳 OpenAI 크레딧 구매 창 열기</button><button id="btnKeyNew" class="small">🔑 API 키 발급 창 열기</button></div>
+          <p class="hint">처음 쓰면: ① 크레딧 구매(최소 $5) → ② 키 발급 → ③ 위 칸에 붙여넣고 「키 적용」. 잔액이 없으면 정답 칸에 구매 버튼이 바로 떠요.</p>
+        </div>
+        <div class="field">
+          <div class="lab">모델<small>gpt-6-luna = 가장 빠르고 저렴</small></div>
+          <div class="row">
+            <input type="text" id="gptModel" list="models" class="grow" style="width:auto"><datalist id="models"><option value="gpt-6-luna"><option value="gpt-6.1-terra"><option value="gpt-6.2-sol"><option value="gpt-4o-mini"></datalist>
+            <button id="gptTest" class="small">연결 테스트</button>
+          </div>
+          <p class="hint" id="gptStatus"></p>
+        </div>
+        <div class="chips"><span class="chip" id="gptStats">GPT 정답률: 아직 기록 없음</span></div>
+        <div class="sep"></div>
+        <div class="lab" style="color:var(--sub);font-size:12px">쓴 금액 (추정) · <a href="https://platform.openai.com/usage" target="_blank" rel="noopener">정확한 사용량 ↗</a></div>
+        <div class="row" style="margin-top:6px">
+          <span class="chip" id="spentChip">$0.0000</span>
+          <button id="btnSpentReset" class="small ghost">0으로</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input type="text" id="budget" placeholder="충전 금액($)" style="width:120px">
+          <label>일일 예산($) <input type="number" id="daycap" min="0" step="0.001" value="0" style="width:90px"></label>
+          <button id="saveCap" class="small">한도 저장</button>
+        </div>
+        <p class="hint" id="dailyUsage">0 = 제한 없음 · PC 날짜 기준</p>
+        <p class="hint" id="spentInfo"></p>
+        <p class="hint">GPT 답은 참고용 · 확인된 정답만 족보에 저장. 문제 텍스트만 전송합니다.</p>
+      </div>
+
+      <!-- 족보 -->
+      <div class="tabpanel" id="tabData">
+        <div class="chips" style="margin-top:0">
+          <span class="chip" id="chipDb">내 족보 0문제</span>
+          <span class="chip" id="chipFix">오타 교정 0개</span>
+          <span class="chip" id="chipConf">헷갈리는 글자 없음</span>
+          <span class="chip" id="chipLearn">틀린 문제 학습 0건</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="btnExport" class="small">JSON 백업 저장</button>
+          <label class="btn small" for="importFile">백업 불러오기</label>
+          <input type="file" id="importFile" accept=".json,application/json">
+          <button id="serverBackup" class="small">SQLite 백업</button>
+          <button id="btnReset" class="small ghost">초기화</button>
+        </div>
+        <div class="row" style="margin-top:8px"><button id="learnOpen" class="small">틀린 문제 학습 폴더 열기</button></div>
+        <p class="hint" id="learnHint">틀린 답·족보 검색 실패·직접 고친 글자는 「틀린문제_학습」 폴더에 OCR이 본 이미지와 함께 저장되고, 원인이 「요약.txt」에 정리돼요. 같은 오인식이 2번 나오면 다음부터 자동으로 고쳐요.</p>
+        <p class="hint" id="storeState">저장 준비</p>
+        <p class="hint">게임 정답 화면이 나오거나 보기를 직접 누르면 저장돼요. 같은 문제는 다음부터 바로 알려줘요.</p>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>싸비삼촌 · 비공식 팬 도우미 · 게임에 클릭·입력을 하지 않고 정답만 보여줘요 · 화면은 내 PC 안에서만 읽어요 (GPT를 켜면 문제 텍스트가 OpenAI로 전송돼요)</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const video = $('video'), still = $('still'), stage = $('stage'), sel = $('sel');
+  const statusEl = $('status');
+  // 설정 탭
+  const tabBtns = [...(document.querySelectorAll?.('.tabs button[data-tab]') || [])];
+  function showTab(id){ for(const b of tabBtns){ const on=b.dataset.tab===id; b.classList.toggle('on',on); $(b.dataset.tab).classList.toggle('on',on); } try{localStorage.setItem('jb_tab',id);}catch{} }
+  tabBtns.forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  if (tabBtns.length) { const t=localStorage.getItem('jb_tab'); if (t && tabBtns.some(b=>b.dataset.tab===t)) showTab(t); }
+
+  // =========================================================
+  // 저장소 (학습 데이터)
+  // =========================================================
+  const serverData = __SERVER_DATA__;
+  const localToken = '__LOCAL_TOKEN__';
+  const post = async (path,body) => { const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Local-Token':localToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'요청 실패');return j; };
+  const durableKeys = ['jb_db','jb_fixes','jb_conf','jb_gptStats','jb_history','jb_region','jb_autoPanel','jb_gptModel_v2','jb_gptOn','jb_chatTpl','jb_chatAuto','jb_nav_rois','jb_spent','jb_budget','jb_daycap','jb_model_migrated_v3'];
+  let saveQueue=Promise.resolve();
+  const store = {
+    get(k,d){try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}},
+    set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){$('storeState').textContent='브라우저 저장 오류 · SQLite 저장 시도';}if(!durableKeys.includes(k))return;const value=JSON.parse(JSON.stringify(v));saveQueue=saveQueue.then(()=>post('/store',{key:k,value})).then(()=>{$('storeState').textContent='SQLite 저장 완료';}).catch(e=>{$('storeState').textContent='SQLite 저장 실패: '+e.message+' · JSON 백업 권장';});}
+  };
+  for(const k of durableKeys){if(Object.prototype.hasOwnProperty.call(serverData,k)){try{localStorage.setItem(k,JSON.stringify(serverData[k]));}catch{}}else{const v=store.get(k,null);if(v!==null)store.set(k,v);}}
+  $('serverBackup').onclick=async()=>{try{await saveQueue;await post('/backup',{});$('storeState').textContent='SQLite 백업 완료';}catch(e){$('storeState').textContent=e.message;}};
+  let history=store.get('jb_history',[]);
+  if(!Array.isArray(history))history=[];
+
+  let db = store.get('jb_db', []);          // [{q, a, c:[보기], t}]
+  if(!Array.isArray(db))db=[];db=db.filter(e=>e&&typeof e.q==='string'&&typeof e.a==='string'&&(!e.c||Array.isArray(e.c)));
+  let fixes = store.get('jb_fixes', {});    // {틀린글자: 맞는글자}
+  let region = store.get('jb_region', null);
+
+  function refreshLearnChips() {
+    const verified=db.filter(e=>['game','manual'].includes(e.src)&&Array.isArray(e.c)&&e.c.length===4).length;
+    $('chipDb').textContent=`내 족보 ${db.length}문제 (확인 ${verified} · 재검증 ${db.length-verified} · 수정 ${history.length})`;
+    $('chipDbTop').textContent = `내 족보 ${db.length}`;
+    $('chipFix').textContent = `오타 교정 ${Object.keys(fixes).length}개`;
+    $('chipDb').classList.toggle('ok', db.length > 0);
+    $('chipDbTop').classList.toggle('ok', db.length > 0);
+    $('chipFix').classList.toggle('ok', Object.keys(fixes).length > 0);
+    const pairs = [];
+    for (const [w, m] of Object.entries(typeof confusion === 'object' ? confusion : {})) for (const [r, n] of Object.entries(m)) pairs.push([w, r, n]);
+    pairs.sort((a, b) => b[2] - a[2]);
+    $('chipConf').textContent = pairs.length ? '헷갈리는 글자: ' + pairs.slice(0, 3).map(([w, r, n]) => `${r}→${w}(${n})`).join(', ') : '헷갈리는 글자 없음';
+    $('chipConf').classList.toggle('ok', pairs.length > 0);
+  }
+
+  // =========================================================
+  // 글자 비교 도구
+  // =========================================================
+  const norm = t => (t || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  function bigrams(s) { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const b = s.slice(i, i + 2); m.set(b, (m.get(b) || 0) + 1); } return m; }
+  function similar(a, b) {
+    a = norm(a); b = norm(b);
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    const A = bigrams(a), B = bigrams(b); let hit = 0;
+    for (const [k, v] of A) hit += Math.min(v, B.get(k) || 0);
+    return 2 * hit / (a.length - 1 + b.length - 1);
+  }
+  function contained(short, long) {
+    short = norm(short); long = norm(long);
+    if (!short || !long) return 0;
+    if (long.includes(short)) return 1;
+    const S = bigrams(short), L = bigrams(long); let hit = 0;
+    for (const [k, v] of S) hit += Math.min(v, L.get(k) || 0);
+    return short.length < 2 ? 0 : hit / (short.length - 1);
+  }
+  // 단어 전체가 똑같을 때만 고치기 (단어 일부를 바꾸면 다른 문제까지 망가져요)
+  function applyFixes(t) {
+    return t.replace(/[^\s]+/g, w => {
+      const m = w.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}]+)([^\p{L}\p{N}]*)$/u);
+      if (!m || !fixes[m[2]]) return w;
+      return m[1] + fixes[m[2]] + m[3];
+    }).replace(/^[\s\S]*$/, s => learnRules.reduce((x, r) => x.replace(r.re, r.to), s));
+  }
+  // 틀린 문제 학습 폴더(틀린문제_학습)에서 만든 자동 교정 규칙: 같은 오인식이 2번 이상 나온 것만
+  // 족보의 맞는 글 안에 들어 있는 글자는 규칙으로 쓰지 않아요 (멀쩡한 글자를 망가뜨리지 않게)
+  let learnRules = [], learnInfo = { cases: 0, rules: 0 };
+  function setLearnRules(list) {
+    // 확인된 맞는 글만 기준: 직접 넣은 글(o 없음)이나 OCR 글을 고친 글(q≠o). OCR 글을 그대로 저장한 건 오인식이 섞여 있을 수 있어 제외
+    const good = new Set(); for (const e of db) { if (e.o && norm(e.o) === norm(e.q)) continue; good.add((e.q || '').replace(/\s+/g, '')); for (const c of e.c || []) good.add((c || '').replace(/\s+/g, '')); }
+    const safe = (list || []).filter(([o]) => ![...good].some(g => g.includes(o)));
+    learnRules = safe.map(([o, t]) => ({ re: new RegExp([...o].map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g'), to: t }));
+    learnInfo.rules = learnRules.length; showLearnInfo();
+  }
+  function showLearnInfo() { const el = $('chipLearn'); if (!el) return; el.textContent = `틀린 문제 학습 ${learnInfo.cases}건 · 자동 교정 ${learnInfo.rules}개`; el.classList.toggle('ok', learnInfo.cases > 0); }
+
+  // =========================================================
+  // 상태 표시
+  // =========================================================
+  function status(msg, err) { statusEl.textContent = msg || ''; statusEl.className = err ? 'err' : ''; updateMini(); }
+  function showAnswer(num, text, from, cls) {
+    $('ansNum').textContent = num ? `${num}번` : cls === 'wait' ? '…' : (text && cls === 'found' ? '정답' : '-');
+    $('ansText').textContent = text || '';
+    $('ansFrom').textContent = from || '';
+    $('answer').className = cls || '';
+    [...$('choices').children].forEach((b, i) => b.classList.toggle('ans', num === i + 1));
+    if (cls === 'found' || cls === 'wait') $('buyRow').style.display = 'none';
+    updateMini();
+  }
+
+  // =========================================================
+  // 미니 창: 게임 위에 항상 떠 있는 작은 창 (크롬·엣지의 '문서 PIP' 기능)
+  // 정답 번호 · 정답 · 채팅 문구 복사 · 인식 버튼만 보여줘요
+  // =========================================================
+  var miniWin = null;
+  const MINI_CSS = `
+    *{box-sizing:border-box} html,body{margin:0;height:100%}
+    body{background:#0b0d17;color:#eef0f8;font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;
+      display:flex;flex-direction:column;gap:6px;padding:8px;user-select:none}
+    #m{flex:1;border-radius:12px;border:1px solid #323a56;background:linear-gradient(180deg,#171b2c,#11141f);
+      display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;min-height:0}
+    #m.found{border-color:#34d399;box-shadow:0 0 14px rgba(52,211,153,.25)} #m.wait{border-color:#fbbf24}
+    #n{font-size:44px;font-weight:900;line-height:1} #m.found #n{color:#6ee7b7}
+    #t{font-size:17px;font-weight:800;margin-top:2px;word-break:keep-all}
+    #f{font-size:11px;color:#8f96b3;margin-top:3px}
+    .r{display:flex;gap:6px}
+    button{flex:1;background:#1b2032;color:#eef0f8;border:1px solid #323a56;border-radius:9px;padding:8px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+    button:hover{border-color:#7c5cff} .p{background:linear-gradient(135deg,#7c5cff,#5b8cff);border:none;font-weight:700}
+    #s{font-size:11px;color:#636a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+  let nativeMini=false, miniLast='', miniQueue=Promise.resolve();
+  setInterval(()=>{if(nativeMini){miniLast='';updateMini();}},3000);
+  function updateMini() {
+    if(nativeMini){const v={n:$('ansNum').textContent,t:$('ansText').textContent,f:$('ansFrom').textContent,s:statusEl.textContent,unverified:$('ansFrom').textContent.startsWith('GPT')};const key=JSON.stringify(v);if(key!==miniLast){miniLast=key;miniQueue=miniQueue.then(()=>post('/mini-update',v)).catch(()=>{miniLast='';});}}
+    if (!miniWin) return;
+    const d = miniWin.document, g = id => d.getElementById(id);
+    if (!g('m')) return;
+    g('m').className = $('answer').className;
+    g('n').textContent = $('ansNum').textContent;
+    g('t').textContent = $('ansText').textContent;
+    g('f').textContent = $('ansFrom').textContent;
+    g('s').textContent = statusEl.textContent;
+  }
+  async function openMini() {
+    if (miniWin) { miniWin.close(); return; }
+    if (!('documentPictureInPicture' in window)) {
+      alert('이 브라우저는 미니 창을 지원하지 않아요. 최신 크롬이나 엣지에서 써주세요.');
+      return;
+    }
+    try {
+      miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 210 });
+    } catch (e) { status('미니 창을 못 열었어요: ' + e.message, true); return; }
+    const d = miniWin.document;
+    d.head.innerHTML = `<meta charset="utf-8"><title>싸비삼촌</title><style>${MINI_CSS}</style>`;
+    d.body.innerHTML = `<div id="m"><div id="n">-</div><div id="t"></div><div id="f"></div></div>
+      <div class="r"><button id="go" class="p">인식 (Space)</button></div><div id="s"></div>`;
+    d.getElementById('go').onclick = () => recognize(false);
+    d.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (!busy) recognize(false); } });
+    miniWin.addEventListener('pagehide', () => { miniWin = null; $('btnMini').textContent = '▣ 미니 창'; });
+    $('btnMini').textContent = '▣ 미니 창 닫기';
+    updateMini();
+  }
+  $('btnMini').onclick=async()=>{try{await post('/mini-open',{});nativeMini=true;miniLast='';updateMini();$('btnMini').textContent='▣ 미니 창 열기';}catch(e){status('독립 미니창 실행 실패: '+e.message,true);openMini();}};
+  // ---------------------------------------------------------
+  // OpenAI API 크레딧 구매(충전) 창 바로 띄우기 · 키 발급 창
+  //  잔액 부족(429)이면 정답 칸에 구매 버튼이 바로 떠요 (팝업 차단을 피하려고 버튼 클릭으로 열기)
+  // ---------------------------------------------------------
+  const BILLING_URL = 'https://platform.openai.com/settings/organization/billing/overview';
+  const KEYS_URL = 'https://platform.openai.com/api-keys';
+  function openPopup(url, name) {
+    const w = Math.min(1180, screen.availWidth - 40), h = Math.min(880, screen.availHeight - 60);
+    const l = Math.max(0, (screen.availWidth - w) / 2), tp = Math.max(0, (screen.availHeight - h) / 2);
+    const win = window.open(url, name, `popup=yes,width=${w},height=${h},left=${l},top=${tp}`);
+    if (win) { try { win.focus(); } catch {} } else window.open(url, '_blank', 'noopener');
+  }
+  const openBilling = () => openPopup(BILLING_URL, 'openai_billing');
+  $('btnBuy').onclick = openBilling; $('btnBuyTop').onclick = openBilling; $('btnBuyAns').onclick = openBilling;
+  $('btnKeyNew').onclick = () => openPopup(KEYS_URL, 'openai_keys');
+  const isBillingError = m => /크레딧|결제|quota|billing/i.test(String(m || ''));
+  function offerBilling(msg) { $('buyRow').style.display = ''; $('gptStatus').textContent = (msg || 'API 크레딧 부족') + ' · 💳 버튼으로 바로 충전하세요'; }
+  // =========================================================
+  // 게임 화면 공유 / 이미지
+  // =========================================================
+  let source = null, gameStream = null;
+  $('btnGame').onclick = async () => {
+    if (gameStream) { stopGame(); status('게임 화면 공유를 중지했어요.'); return; }
+    try {
+      gameStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 10 }, audio: false });
+      video.srcObject = gameStream; await video.play(); warmOcr();
+      setSource('video');
+      gameStream.getVideoTracks()[0].addEventListener('ended', stopGame);
+      setChip('chipGame', true, '게임 화면 연결됨');
+      $('btnGame').textContent = '■ 공유 중지';
+      status(region ? '게임 화면이 연결됐어요. 저장된 영역을 그대로 써요.' : '게임 화면이 연결됐어요. 파란 문제 칸보다 조금 넓게 드래그하세요.');
+      if (!region && !autoPanel) startPicking();
+    } catch (e) { gameStream = null; status('게임 화면 공유를 못 했어요: ' + e.message, true); }
+  };
+  function stopGame() {
+    gameStream?.getTracks().forEach(t => t.stop()); gameStream = null; video.srcObject = null;
+    if (source === 'video') setSource(null);
+    setChip('chipGame', false, '게임 화면 꺼짐'); setAuto(false);
+    $('btnGame').textContent = '게임 화면 공유';
+  }
+  async function loadImage(blob) {
+    const bmp = await createImageBitmap(blob);
+    still.width = bmp.width; still.height = bmp.height;
+    still.getContext('2d').drawImage(bmp, 0, 0);
+    if(gameStream)stopGame();if(source==='image'){setSource(null);}setSource('image');bmp.close();
+    status('이미지를 불러왔어요. Space를 누르면 인식해요.');
+  }
+  $('file').onchange = e => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ''; };
+  document.addEventListener('paste', e => {
+    if (e.target.closest?.('textarea,input')) return;
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (item) { e.preventDefault(); loadImage(item.getAsFile()); }
+  });
+  let sourceGeneration=0;
+  function setSource(s) {
+    if(source!==s){sourceGeneration++;++gptSeq;cur=null;showAnswer(null,'새 화면 대기','','');$('gptLine').textContent='';$('question').value='';$('query').value='';$('choices').replaceChildren();}
+    source = s;
+    video.style.display = s === 'video' ? 'block' : 'none';
+    still.style.display = s === 'image' ? 'block' : 'none';
+    $('empty').style.display = s ? 'none' : 'flex';
+    drawSel();
+  }
+  // testEl: 자가 점검 중에만 저장된 실제 캡처를 '화면'처럼 읽게 함 (그동안 클릭·인식은 멈춤)
+  let testEl = null, selfTesting = false;
+  const liveSize = () => source === 'video' ? [video.videoWidth, video.videoHeight] : [still.width, still.height];
+  const srcEl = () => testEl || (source === 'video' ? video : source === 'image' ? still : null);
+  const srcSize = () => testEl ? [testEl.width, testEl.height] : liveSize();
+  function setChip(id, ok, text) { $(id).textContent = text; $(id).classList.toggle('ok', ok); }
+
+  // ---------- 영역 드래그 ----------
+  let drag = null, picking = false;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  // 파란 칸 자동 찾기 모드 (기본): 매번 화면 전체에서 파란 문제 칸을 찾아서 잘라요
+  let autoPanel = store.get('jb_autoPanel', true), autoRect = null;
+  function syncRegionBtns() {
+    $('btnRegionAll').classList.toggle('primary', autoPanel);
+    $('btnRegion').classList.toggle('primary', !autoPanel);
+  }
+  // 영역 지정 화면: 미리보기를 창 가득 키우고, 위에 안내 문구 표시 (작은 화면에서도 드래그 쉽게)
+  function pickUI(on, msg) {
+    stage.classList.toggle('big', on); stage.classList.toggle('picking', on);
+    $('pickBanner').style.display = on ? 'flex' : 'none'; if (msg) $('pickMsg').textContent = msg;
+    $('pickBox').style.display = 'none';
+    requestAnimationFrame(() => { drawSel(); });
+  }
+  function startPicking() {
+    picking = true; pickUI(true, '파란 문제 칸보다 조금 넓게 드래그하세요');
+    $('regionInfo').textContent = '미리보기에서 파란 문제 칸보다 조금 넓게 드래그하세요.';
+  }
+  $('btnRegion').onclick = () => {
+    if (!source) { status('먼저 게임 화면을 공유하거나 이미지를 넣어주세요.', true); return; }
+    autoPanel = false; store.set('jb_autoPanel', false); syncRegionBtns();
+    startPicking();
+  };
+  $('btnRegionAll').onclick = () => {
+    autoPanel = true; store.set('jb_autoPanel', true); syncRegionBtns();
+    if (picking) { picking = false; pickUI(false); }
+    if (source) { autoRect = findBlueBox(srcEl(), ...srcSize()); drawSel(); }
+    $('regionInfo').textContent = autoRect || !source ? '파란 문제 칸을 자동으로 찾아요. 칸 크기가 바뀌어도 따라가요.'
+      : '지금 화면에서 파란 칸을 못 찾았어요. 문제가 뜬 화면에서 다시 눌러보거나 「직접 지정」하세요.';
+  };
+  syncRegionBtns();
+  stage.addEventListener('pointerdown', e => {
+    if (!source || !picking) return; // 실수로 영역이 바뀌지 않게: 「직접 지정」을 눌렀을 때만
+    const r = srcEl().getBoundingClientRect();
+    drag = { r, x0: (e.clientX - r.left) / r.width, y0: (e.clientY - r.top) / r.height };
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const { r, x0, y0 } = drag;
+    const x1 = clamp((e.clientX - r.left) / r.width), y1 = clamp((e.clientY - r.top) / r.height);
+    region = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+    drawSel();
+  });
+  stage.addEventListener('pointerup', () => {
+    if (!drag) return; drag = null;
+    if (!region || region.w < 0.01 || region.h < 0.01) region = null;
+    store.set('jb_region', region); drawSel();
+    if (region) {
+      picking = false; pickUI(false);
+      $('regionInfo').textContent = '영역이 저장됐어요. 다시 자동으로 하려면 「파란 칸 자동 찾기」를 누르세요.';
+    }
+  });
+  function drawSel() {
+    const el = srcEl(), region = autoPanel ? autoRect : regionSaved();
+    if (!el || !region) { sel.style.display = 'none'; return; }
+    const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    Object.assign(sel.style, {
+      display: 'block',
+      left: (r.left - s.left + region.x * r.width) + 'px', top: (r.top - s.top + region.y * r.height) + 'px',
+      width: region.w * r.width + 'px', height: region.h * r.height + 'px'
+    });
+  }
+  window.addEventListener('resize', drawSel);
+  video.addEventListener('loadedmetadata', () => { drawSel(); });
+
+  // =========================================================
+  // 게임 화면 전처리: 파란 칸 찾기 → 흰 글자만 → 점 노이즈 제거
+  // =========================================================
+  const regionSaved = () => region;
+  // 화면 전체에서 파란 문제 칸 찾기: 작게 줄여서 파란 점들의 덩어리 중
+  // 가로로 넓고 꽉 찬(직사각형에 가까운) 가장 큰 것 → 조금 넓혀서 돌려줘요 (0~1 비율)
+  function findBlueBox(el, W, H) {
+    if (!el || !W || !H) return null;
+    const TW = 320, TH = Math.max(1, Math.round(H * TW / W));
+    const c = document.createElement('canvas'); c.width = TW; c.height = TH;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(el, 0, 0, TW, TH);
+    const d = x.getImageData(0, 0, TW, TH).data, N = TW * TH, m = new Uint8Array(N);
+    for (let i = 0, k = 0; k < N; i += 4, k++) { const r = d[i], g = d[i + 1], b = d[i + 2]; m[k] = (b > 80 && b > r + 35 && b > g + 18) ? 1 : 0; }
+    // 문제 칸 안의 흰 글자 때문에 끊기지 않게 가로·세로로 조금 메우기
+    const f = new Uint8Array(N), horiz=new Uint8Array(N);
+    for(let y=0;y<TH;y++)for(let xx=0;xx<TW;xx++){for(let dx=-2;dx<=2;dx++){const nx=xx+dx;if(nx>=0&&nx<TW&&m[y*TW+nx]){horiz[y*TW+xx]=1;break;}}}
+    for(let y=0;y<TH;y++)for(let xx=0;xx<TW;xx++){for(let dy=-2;dy<=2;dy++){const ny=y+dy;if(ny>=0&&ny<TH&&horiz[ny*TW+xx]){f[y*TW+xx]=1;break;}}}
+    const seen = new Uint8Array(N); let best = null;
+    for (let s = 0; s < N; s++) {
+      if (!f[s] || seen[s]) continue;
+      const st = [s]; seen[s] = 1; let area = 0, blue = 0, x0 = TW, x1 = 0, y0 = TH, y1 = 0;
+      while (st.length) {
+        const q = st.pop(); area++; blue += m[q];
+        const qx = q % TW, qy = (q / TW) | 0;
+        if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+        for (const n of [q - 1, q + 1, q - TW, q + TW]) {
+          if (n < 0 || n >= N || seen[n] || !f[n]) continue;
+          if ((n === q - 1 && qx === 0) || (n === q + 1 && qx === TW - 1)) continue;
+          seen[n] = 1; st.push(n);
+        }
+      }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = area / (bw * bh);
+      if (bw < TW * 0.25 || bh < 6 || bw / bh < 1.8 || fill < 0.6) continue;   // 넓고 꽉 찬 직사각형만
+      const score = area * fill * (0.5 + 0.5 * blue / area);
+      if (!best || score > best.score) best = { score, x0, x1, y0, y1 };
+    }
+    if (!best) return null;
+    const mx = 3, my = 3;   // 칸보다 조금 넓게
+    const X0 = Math.max(0, best.x0 - mx), Y0 = Math.max(0, best.y0 - my), X1 = Math.min(TW - 1, best.x1 + mx), Y1 = Math.min(TH - 1, best.y1 + my);
+    return { x: X0 / TW, y: Y0 / TH, w: (X1 - X0 + 1) / TW, h: (Y1 - Y0 + 1) / TH };
+  }
+  function grabGame() {
+    const el = srcEl(); if (!el) return null;
+    const [W, H] = srcSize(); if (!W || !H) return null;
+    if (autoPanel) { autoRect = findBlueBox(el, W, H); drawSel(); if (!autoRect) return null; }
+    const g = (autoPanel ? autoRect : region) || { x: 0, y: 0, w: 1, h: 1 };
+    const rx = Math.round(g.x * W), ry = Math.round(g.y * H);
+    const rw = Math.max(1, Math.round(g.w * W)), rh = Math.max(1, Math.round(g.h * H));
+    const c0 = document.createElement('canvas'); c0.width = rw; c0.height = rh;
+    const x0 = c0.getContext('2d', { willReadFrequently: true });
+    x0.drawImage(el, rx, ry, rw, rh, 0, 0, rw, rh);
+    const p = findPanel(x0, rw, rh);
+    return whiteText(c0, p, Math.min(3, Math.max(1, 1400 / p.w)), $('dbgGame'));
+  }
+  // 파란색이 많은 가로줄/세로줄 범위 = 문제 칸
+  function findPanel(ctx, W, H) {
+    const d = ctx.getImageData(0, 0, W, H).data;
+    const rowB = new Uint32Array(H), colB = new Uint32Array(W);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      if (b > 80 && b > r + 35 && b > g + 18) { rowB[y]++; colB[x]++; }
+    }
+    // 캐릭터가 가려도 찾을 수 있게 기준을 낮게(20%) 잡아요
+    let y0 = -1, y1 = -1, x0 = -1, x1 = -1;
+    for (let y = 0; y < H; y++) if (rowB[y] > W * 0.2) { if (y0 < 0) y0 = y; y1 = y; }
+    for (let x = 0; x < W; x++) if (colB[x] > H * 0.2) { if (x0 < 0) x0 = x; x1 = x; }
+    if (y0 < 0 || x0 < 0 || y1 - y0 < 20 || x1 - x0 < 40) return { x: 0, y: 0, w: W, h: H }; // 못 찾으면 전체
+    const m = 6;
+    return { x: x0 + m, y: y0 + m, w: x1 - x0 - 2 * m, h: y1 - y0 - 2 * m };
+  }
+  function whiteText(src, p, scale, out) {
+    const c = out; c.width = Math.round(p.w * scale); c.height = Math.round(p.h * scale);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+    x.drawImage(src, p.x, p.y, p.w, p.h, 0, 0, c.width, c.height);
+    const W = c.width, H = c.height, img = x.getImageData(0, 0, W, H), d = img.data, N = W * H;
+    const m = new Uint8Array(N);
+    for (let i = 0, k = 0; k < N; i += 4, k++) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      m[k] = ((mn > 165 && mx - mn < 70) ||              // 밝고 색이 없는 = 흰 글자
+              (g > 170 && g - b > 70 && g - r > 30)) ? 1 : 0; // 초록색으로 강조된 보기 글자
+    }
+    // 이어진 덩어리 단위로 거르기
+    //  · 작고 동그란 점 → 지직거림 노이즈라 지움
+    //  · 가늘고 긴 획(예: '의'의 ㅡ, '-', '·')은 작아도 남김  ← '의'가 '이'로 읽히던 원인
+    //  · 글자보다 훨씬 큰 덩어리 → 캐릭터·테두리라 지움
+    const seen = new Uint8Array(N), keep = new Uint8Array(N), stack = [];
+    const minArea = Math.round(5 * scale * scale), stroke = 4 * scale;
+    for (let s = 0; s < N; s++) {
+      if (!m[s] || seen[s]) continue;
+      const pts = []; stack.push(s); seen[s] = 1;
+      let bx0 = W, bx1 = 0, by0 = H, by1 = 0;
+      while (stack.length) {
+        const q = stack.pop(); pts.push(q);
+        const qx = q % W, qy = (q / W) | 0;
+        if (qx < bx0) bx0 = qx; if (qx > bx1) bx1 = qx; if (qy < by0) by0 = qy; if (qy > by1) by1 = qy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = qx + dx, ny = qy + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const n = ny * W + nx; if (m[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+        }
+      }
+      const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+      const thinLong = (bw >= stroke && bw >= bh * 3) || (bh >= stroke && bh >= bw * 3);
+      const tooBig = bh > H * 0.3 || bw > W * 0.4;
+      if (!tooBig && (pts.length >= minArea || thinLong)) for (const q of pts) keep[q] = 1;
+    }
+    for (let i = 0, k = 0; k < N; i += 4, k++) { const v = keep[k] ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // =========================================================
+  // OCR 엔진 (게임용 / 족보용 따로)
+  // =========================================================
+  // 줄 단위로 잘라서 한 줄씩 읽기
+  // (통째로 읽으면 글자 간격이 넓은 화면에서 OCR이 세로로 잘못 나눠 읽는 경우가 있어요)
+  async function ocrByLine(w, canvas) {
+    const W = canvas.width, H = canvas.height;
+    const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const row = new Uint32Array(H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4] < 128) row[y]++;
+    let bands = [], s = -1;
+    for (let y = 0; y <= H; y++) {
+      const ink = y < H && row[y] > 0;
+      if (ink && s < 0) s = y;
+      if (!ink && s >= 0) { bands.push([s, y]); s = -1; }
+    }
+    // 아주 가까운 조각(받침, 점 등)은 한 줄로 합치고, 너무 얇은 건 버리기
+    const merged = [];
+    for (const b of bands) {
+      const last = merged[merged.length - 1];
+      if (last && b[0] - last[1] <= 3) last[1] = b[1]; else merged.push([...b]);
+    }
+    bands = merged.filter(([a, b]) => b - a >= 8);
+    const whole = async () => (await w.recognize(canvas)).data.lines;
+    if (!bands.length || bands.length > 12) { await w.setParameters({ tessedit_pageseg_mode: '6' }); return whole(); }
+    const sched = await getLineScheduler();
+    const pad = 10;
+    const results = await Promise.all(bands.map(([a, b]) => {
+      const c = document.createElement('canvas'); c.width = W; c.height = b - a + pad * 2;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(canvas, 0, a, W, b - a, 0, pad, W, b - a);
+      return sched.addJob('recognize', c);
+    }));
+    const out = [];
+    for (const { data } of results) {
+      const text = data.text.replace(/\n/g, ' ').trim();
+      if (text) out.push({ text, confidence: data.confidence, words: data.words || [] });
+    }
+    return out;
+  }
+
+  const workers = {};
+  function getWorker(name) {
+    if (!workers[name]) {
+      status('한국어 OCR 준비 중… (처음 한 번은 몇 초 걸려요)');
+      workers[name] = Tesseract.createWorker('kor+eng', 1, {
+        logger: m => { if (m.status && m.progress < 1 && m.status.includes('load')) status(`OCR 준비 중… ${Math.round(m.progress * 100)}%`); }
+      }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }); return w; })
+        .catch(e => { delete workers[name]; throw e; });
+    }
+    return workers[name];
+  }
+  // 줄 단위 OCR은 여러 줄을 동시에 읽도록 워커 3개를 병렬로 써요 (한 줄씩 차례로 읽던 것보다 2~3배 빠름)
+  let lineScheduler = null;
+  function getLineScheduler() {
+    if (!lineScheduler) {
+      lineScheduler = Promise.all([0, 1, 2].map(i => getWorker('line' + i).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '7' }); return w; })))
+        .then(ws => { const s = Tesseract.createScheduler(); ws.forEach(w => s.addWorker(w)); return s; })
+        .catch(e => { lineScheduler = null; throw e; });
+    }
+    return lineScheduler;
+  }
+  // 화면 공유/자동 인식을 켜는 순간 OCR을 미리 준비 → 첫 문제부터 바로 인식
+  function warmOcr() { getWorker('game').catch(() => {}); getLineScheduler().catch(() => {}); }
+
+  // =========================================================
+  // 문제 구조 나누기: [문제 N] / 문제 / 보기 1~4
+  // =========================================================
+  // 보기 줄: 한 줄에 두 칸(왼쪽 1·3, 오른쪽 2·4)이 넓은 공백으로 떨어져 있고, 맨 앞이 번호
+  const GAP = /\S\s{3,}\S/;
+  // 게임 종료 멘트만 인정: 줄이 「게임이 종료되었습니다」/「게임이 끝났습니다」로 시작해야 함
+  //  · "시간이 종료되었습니다", "라운드가 종료되었습니다", 채팅 "철수: 게임이 끝났습니다" 는 아님
+  //  · '게임이'가 영어·숫자로 깨져 읽힌 경우(예: "Hol 종료되었습니다")만 예외로 인정 (한글이 앞에 붙으면 다른 문장)
+  const endedText = t => { const n = norm(t); if (n.length > 16) return false; return /^게임.{0,2}(종료되었|끝났습니|끝났슴니)/.test(n) || /^[a-z0-9]{1,4}(종료되었습|종료되었슴|끝났습니)/.test(n); };
+  const polarity = t => /아닌|않은|틀린|옳지|없는|잘못|거짓/.test(norm(t));
+  const choiceKey = c => Array.from({length:4}, (_,i) => norm(c[i])).join('|');
+  const complete = q => q.choices.filter(Boolean).length === 4 && norm(q.question).length >= 4;
+  const fullText = lines => lines.map(l=>l.text).join(' ');
+
+  function parseQuiz(lines) {
+    const L = lines.map(l => {
+      const raw = applyFixes(l.text.replace(/\n/g, '').trim());
+      return { raw, text: raw.replace(/\s+/g, ' '), conf: l.confidence, words: l.words || [] };
+    }).filter(l => l.text && /[가-힣A-Za-z0-9]/.test(l.text) &&
+      (l.conf >= 50 || /문\s*제|정\s*답|^\s*[1-4]/.test(l.text)));   // 캐릭터 때문에 생긴 엉뚱한 줄(신뢰도 낮음) 버리기
+    if (lines.slice(0,4).some(l=>endedText(l.text) && (l.confidence||0)>=45)) return {kind:'ended'};
+    const revealLine = L.find(l => /^(?:\[\s*정\s*답\s*\]\s*)?정\s*답\s*은\s*(?:[:：]|[1-4]\s*[.,·)])/u.test(l.text));
+    if (revealLine) {
+      const m = revealLine.text.match(/정\s*답\s*은\s*(?:[:：]\s*)?(?:([1-4])\s*[.,·)]?\s+)?(.+)$/);
+      return {kind:'answer', answer:m ? m[2].replace(/[.。\s]+$/, '').trim() : null, answerNum:m && m[1] ? +m[1] : null};
+    }
+    let num = null, start = 0;
+    const hi = L.findIndex(l => /문\s*제\s*\d+/.test(l.text));
+    if (hi >= 0) { num = +l_match(L[hi].text, /문\s*제\s*(\d+)/); start = hi + 1; }
+
+    // 보기는 맨 아래에 있으니 아래에서부터 찾아요.
+    //  · 줄 맨 앞 번호가 아래→위로 갈수록 작아져야 해요 (3·4줄 → 1·2줄). 1번 줄을 찾으면 멈춰요
+    //    → 문제가 "3 + 4…"처럼 숫자로 시작해도, 보기 줄이 "1 우유 _ 2 해초"처럼 읽혀도 헷갈리지 않아요
+    //  · 맨 아래 캐릭터 이름 같은 짧은 줄은 건너뛰어요
+    const rowStart = raw => { const m = raw.match(/^\s*([1-4])(?=\s|[.,·)_|]|\d)/); return m ? +m[1] : 0; };
+    //  · 보기 아래에 캐릭터 이름표·조각이 글자로 읽힌 줄이 있어도 (최대 3줄) 건너뛰고 찾아요
+    const findChoices = end => {
+      let ci = end, prev = 5;
+      while (ci - 1 > start) {
+        const d = rowStart(L[ci - 1].raw);
+        if (!d || d >= prev) break;
+        prev = d; ci--;
+        if (d === 1) break;
+      }
+      return ci;
+    };
+    let end = L.length, ci = end;
+    for (let skip = 0; skip <= 3 && L.length - skip - 1 > start; skip++) {
+      const e = L.length - skip, c = findChoices(e);
+      if (c < e) { end = e; ci = c; break; }
+    }
+    const qLines = L.slice(start, ci);
+    const question = joinLines(qLines.map(l => l.text));
+    const choices = [];
+    const clean = t => (t || '').replace(/^[\s_|]+|[\s_|]+$/g, '').trim();
+    for (const l of L.slice(ci, end)) {
+      const d = rowStart(l.raw);
+      const body = l.raw.replace(new RegExp('^\\s*' + d + '\\s*[.,·)]?\\s*'), '');
+      const nxt = d + 1;
+      // 같은 줄에 다음 번호(1→2, 3→4)가 있으면 거기서 나누기: 넓은 공백, "_", "|" 모두 구분자로 봐요
+      const m = (d === 1 || d === 3) ? body.match(new RegExp('(?:\\s{2,}|\\s*[_|]+\\s*|\\s+)' + nxt + '\\s*[.,·)]?\\s*(?=\\S)')) : null;
+      if (m) { choices[d - 1] = clean(body.slice(0, m.index)); choices[nxt - 1] = clean(body.slice(m.index + m[0].length)); }
+      else if ((d === 1 || d === 3) && GAP.test(body)) { const [a, b] = body.trim().split(/\s{3,}/); choices[d - 1] = clean(a); choices[nxt - 1] = clean(b); }
+      else choices[d - 1] = clean(body);
+    }
+    // 화면 종류: 보기가 2개 이상 있어야 진짜 문제 화면
+    if (choices.filter(Boolean).length >= 2) return { kind: 'question', num, question, choices, lines: L.map(l => ({ t: l.text, c: Math.round(l.conf || 0) })), qWords: qLines.flatMap(l => l.words), conf: L.reduce((a,l)=>a+(l.conf||0),0)/Math.max(1,L.length) };
+    // "[정 답] 정답은 4. 신장" 화면
+    const al = L.find(l => /^(?:\[\s*정\s*답\s*\]\s*)?정\s*답\s*은/.test(l.text) && !/[?？]$/.test(l.text)) || L.find(l => /\[\s*정\s*답\s*\]/.test(l.text));
+    if (al) {
+      const m = al.text.match(/정\s*답\s*은\s*(?:[1-4]\s*[.,·]?\s+)?(.+)$/);
+      return { kind: 'answer', answer: m ? m[1].replace(/[.。\s]+$/, '').trim() : null };
+    }
+    // "<문제 3> 국어·문학에 관한 문제입니다" 같은 안내 화면
+    // 단, "[문제 N]"이나 "?"로 끝나는 줄이 있으면 문제는 떴는데 보기가 아직 안 나온 것 → 잠시 뒤 다시 확인
+    return { kind: 'other', partial: L.some(l => /\[\s*문\s*제\s*\d+\s*\]/.test(l.text) || /\?\s*$/.test(l.text)) };
+  }
+  const l_match = (t, re) => (t.match(re) || [])[1];
+  // 줄바꿈된 단어 이어붙이기 (한글/영어가 줄 끝에서 잘린 경우 공백 없이)
+  function joinLines(arr) {
+    return arr.reduce((acc, s) => {
+      if (!acc) return s;
+      return acc + ' ' + s;
+    }, '');
+  }
+
+  // =========================================================
+  // 인식 실행
+  // =========================================================
+  let busy = false, cur = null, ocrQuestion = '', recheckUntil = 0, lastOcrAt = 0, lastReveal = 0;
+  // GPT에게 보낼 글: 문제 + 보기
+  const quizText = (q, ch) => `${q}\n` + ch.map((c, i) => `${i + 1}. ${c || '?'}`).join('\n');
+  async function recognize(fromAuto) {
+    if (busy || selfTesting) return;
+    lastOcrAt = Date.now();
+    if (!source) { if (!fromAuto) status('먼저 게임 화면을 공유하거나 이미지를 넣어주세요.', true); return; }
+    const generation=sourceGeneration;busy = true; $('btnGo').disabled = true;
+    try {
+      const canvas = grabGame();
+      if (!canvas) { status('화면을 아직 못 받았어요. 잠시 후 다시 해주세요.', true); return; }
+      const w = await getWorker('game');
+      const t0 = performance.now();
+      await w.setParameters({tessedit_pageseg_mode:'6'});
+      let lines = (await w.recognize(canvas)).data.lines || [];
+      let quiz = parseQuiz(lines);
+      // 첫 번째 통째 인식으로 문제+보기 4개가 충분히 읽혔으면 바로 진행 (느린 줄 단위 재인식 생략)
+      if (quiz.kind !== 'ended' && quiz.kind !== 'answer' && (quiz.kind !== 'question' || !complete(quiz) || quiz.conf < 62)) {
+        const extra = parseQuiz(await ocrByLine(w, canvas));
+        if (extra.kind === 'ended' || extra.kind === 'answer' || (extra.kind === 'question' && (quiz.kind !== 'question' || extra.choices.filter(Boolean).length > quiz.choices.filter(Boolean).length || (complete(extra) && extra.conf > quiz.conf)))) quiz = extra;
+      }
+      if(generation!==sourceGeneration)return;
+      const ms = Math.round(performance.now() - t0);
+      if (quiz.kind === 'ended') { ++gptSeq; cur=null; showAnswer(null,'게임 종료','정답 직접 선택 모드',''); status(`게임 종료 인식 (${ms}ms)`); return; }
+      if (quiz.kind === 'answer') { learnFromReveal(quiz.answer, ms, quiz.answerNum); return; }
+      if (quiz.kind !== 'question') {
+        if (fromAuto && quiz.partial) { recheckUntil = Date.now() + 8000; status(`보기가 나오길 기다리는 중… (${ms}ms)`); }
+        else status(`문제 화면이 아니라서 넘어갔어요 (${ms}ms)`);
+        return;
+      }
+      recheckUntil = 0;
+      if (norm(quiz.question).length < 4) { if (!fromAuto) status(`문제를 못 찾았어요 (${ms}ms). 영역을 다시 지정해 보세요.`, true); return; }
+      if (quiz.conf<60 && fromAuto){recheckUntil=Date.now()+4000;status('OCR 신뢰도가 낮아 재확인 중',true);return;}
+      if (!complete(quiz)) { recheckUntil=Date.now()+4000; status('보기 4개를 모두 읽을 때까지 대기'); return; }
+      if (fromAuto && cur && !cur.revealed && cur.num===quiz.num && norm(quiz.question)===norm(cur.question) && choiceKey(quiz.choices)===choiceKey(cur.choices)) { status(`같은 문제예요 (${ms}ms)`); return; }
+
+      ++gptSeq; lastReveal=0; cur = { ...quiz, seenAt:Date.now(), ocrQ: quiz.question, ocrC: [...quiz.choices], imgP: snapOcr() };
+      ocrQuestion = quiz.question;
+      renderQuiz();
+      status(`인식 완료 (${ms}ms)`);
+
+      // 내 족보에 있으면 바로 정답 (GPT 요금 아끼기)
+      const hit = lookupDb(cur.question, cur.choices);
+      if (hit) {
+        $('gptLine').textContent = '';
+        cur.shown = { n: matchChoice(hit.a), from: 'db' };
+        answerFound(hit.a, '내 족보에서 찾았어요 (API 안 씀)', false);
+        return;
+      }
+      if (gptReady()) { showAnswer(null, 'GPT에게 묻는 중…', '', 'wait'); askGpt(); }
+      else {
+        showAnswer(null, '족보에 없는 문제예요', 'GPT·비용 탭에서 키를 넣고 GPT를 켜면 정답이 자동으로 나와요', 'wait');
+        if (fromAuto) { document.title = '🔔 새 문제!'; setTimeout(() => document.title = '싸비삼촌', 2500); }
+      }
+    } catch (e) {
+      status('OCR 오류: ' + e.message, true);
+    } finally { busy = false; $('btnGo').disabled = false; }
+  }
+
+  // 게임이 보여준 정답 화면으로 학습 (보기 번호는 사람마다 달라서 정답 '글자'로 저장)
+  function learnFromReveal(ans, ms, answerNum) {
+    if (!ans || !cur || Date.now()-cur.seenAt>90000) { status(`정답 화면이에요 (${ms}ms)`); return; }
+    if (cur.revealed === ans) { status(`정답 화면이에요 (${ms}ms)`); return; }
+    const n = matchChoice(ans);
+    if (!n || (answerNum && answerNum !== n)) { // 지금 문제의 보기에 없는 정답이면 다른 문제의 정답일 수 있으니 저장 안 함
+      status(`정답 화면 「${ans}」 — 지금 문제의 보기와 안 맞아서 저장하지 않았어요 (${ms}ms)`);
+      return;
+    }
+    cur.revealed=ans; lastReveal=Date.now();
+    const near = recordReveal(n, ans);   // 틀렸거나 족보 검색을 놓쳤으면 학습 폴더에 사례 저장 (족보 저장 전에 비교)
+    saveDb(near ? near.q : cur.question, cur.choices[n - 1], near && near.c ? near.c : cur.choices, ocrQuestion, 'game');   // 족보의 맞는 글이 있으면 그 글로 저장(OCR 글은 o로)
+    gradeGpt(n);
+    showAnswer(n, cur.choices[n - 1], '게임이 알려준 정답 · 내 족보에 저장했어요', 'found');
+    status(`게임 정답 「${ans}」을 학습했어요 (${ms}ms)`);
+  }
+
+  // ---------------------------------------------------------
+  // 틀린 문제 학습: 사례를 서버의 「틀린문제_학습」 폴더에 저장 → 서버가 원인 분석·요약.txt·자동 교정 규칙 갱신
+  // ---------------------------------------------------------
+  // OCR이 실제로 본 이미지(흑백 처리본) — 틀렸을 때만 전송
+  const snapOcr = () => new Promise(r => { try { $('dbgGame').toBlob(b => r(b), 'image/jpeg', 0.8); } catch { r(null); } });
+  // 족보에 비슷한 문제(확인된 답)가 있었는데 OCR 글자가 달라 못 찾은 경우의 '맞는 글'
+  function findNear(c) {
+    let best = null, bs = 0;
+    for (const e of db) {
+      if (!['game','manual'].includes(e.src) || !e.q || polarity(e.q) !== polarity(c.question)) continue;
+      if (norm(e.q) === norm(c.question) || !e.c || sameChoices(e.c, c.choices) < 2) continue;
+      const s = similar(e.q, c.question); if (s >= 0.6 && s > bs) { bs = s; best = e; }
+    }
+    return best;
+  }
+  // 저장된 보기 순서는 사람마다 달라서, 내 화면 보기 순서에 맞춰 짝짓기
+  const alignChoices = (truth, ocr) => (ocr || []).map(o => { let b = '', bs = 0; for (const t of truth || []) { const s = norm(t) === norm(o) ? 1 : similar(t, o || ''); if (s > bs) { bs = s; b = t; } } return bs >= 0.5 ? b : ''; });
+  function recordReveal(n, ans) {
+    const c = cur; if (!c) return;
+    const near = findNear(c);
+    const truth = { question: near ? near.q : '', choices: near ? alignChoices(near.c, c.ocrC) : [], answer: ans, answerN: n };
+    if (c.shown && c.shown.n && c.shown.n !== n) sendCase('wrong', c, truth);
+    else if (near && (!c.shown || c.shown.from !== 'db')) { sendCase('db_miss', c, truth); learnFrom(c.ocrQ || ocrQuestion, near.q, false); }
+    return near;
+  }
+  async function sendCase(type, c, truth) {
+    try {
+      let image = null; const b = c.imgP && await c.imgP;
+      if (b) image = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); });
+      const j = await post('/learn-case', { type, num: c.num || null, ocr: { question: c.ocrQ || c.question, choices: c.ocrC || c.choices, lines: c.lines || [] }, truth, shown: c.shown || {}, image });
+      learnInfo.cases = j.cases; setLearnRules(j.rules);
+      $('learnHint').textContent = `최근 학습: ${{wrong:'틀린 답',db_miss:'족보 검색 실패',user_fix:'문제 직접 수정',choice_fix:'보기 직접 수정'}[type]} → ${j.reasons.slice(0, 2).join(' / ')}`;
+    } catch (e) { $('learnHint').textContent = '틀린 문제 학습 저장 실패: ' + e.message; }
+  }
+  fetch('/learn-rules', { headers: { 'X-Local-Token': localToken } }).then(r => r.json()).then(j => { if (j.ok) { learnInfo.cases = j.cases; setLearnRules(j.rules); } }).catch(() => {});
+  $('learnOpen').onclick = () => post('/learn-open', {}).then(j => { $('learnHint').textContent = '폴더를 열었어요: ' + j.dir; }).catch(e => { $('learnHint').textContent = '폴더 열기 실패: ' + e.message; });
+
+  function renderQuiz() {
+    $('qnum').textContent = cur.num ? `문제 ${cur.num}` : '문제';
+    $('question').value = cur.question;
+    $('query').value = quizText(cur.question, cur.choices);
+    const box = $('choices'); box.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const b = document.createElement('button');
+      b.textContent = `${i + 1}. ${cur.choices[i] || '?'}`;
+      b.onclick = () => { if (cur.choices[i] && confirm('실제 정답으로 확인한 보기인가요?')) { ++gptSeq; if(saveDb(cur.question, cur.choices[i], cur.choices, ocrQuestion, 'manual')===false)return; answerFound(cur.choices[i], '직접 확인한 정답 (저장됨)', false); } };
+      box.appendChild(b);
+    }
+  }
+
+  $('editChoices').onclick=()=>{if(!cur)return;const v=prompt('보기 4개를 번호 없이 한 줄씩 수정하세요.',Array.from({length:4},(_,i)=>cur.choices[i]||'').join('\n'));if(v===null)return;const a=v.split('\n').map(x=>x.trim());if(a.length!==4||a.some(x=>!x)){status('보기 4개가 필요합니다.',true);return;}if(choiceKey(a)!==choiceKey(cur.ocrC||cur.choices))sendCase('choice_fix',cur,{question:'',choices:a});++gptSeq;cur.choices=a;cur.revealed=null;cur.gptN=null;cur.knownN=null;cur.gptGraded=false;renderQuiz();showAnswer(null,'보기를 수정했습니다','GPT에게 다시 묻거나 실제 정답을 저장하세요.','');};
+  // 정답 → 보기 번호 맞추기
+  function matchChoice(ans) {
+    if (!cur) return null;
+    let best = null, bestS = 0, second = 0;
+    cur.choices.forEach((c, i) => {
+      if (!c) return;
+      const s = norm(c) === norm(ans) ? 1 : (keyBits(c)===keyBits(ans) && polarity(c)===polarity(ans) ? similar(c, ans) : 0);
+      if (s > bestS) { second=bestS; bestS = s; best = i + 1; } else second=Math.max(second,s);
+    });
+    return bestS >= 0.92 && bestS-second>=0.12 ? best : null;
+  }
+  function answerFound(ans, from, save) {
+    const n = matchChoice(ans);
+    if (n) gradeGpt(n);
+    showAnswer(n, n ? cur.choices[n - 1] : ans, from + (n ? '' : ' · 보기와 일치하는 걸 못 찾았어요'), 'found');
+    if (save && cur) saveDb(cur.question, ans, cur.choices);
+  }
+
+  // =========================================================
+  // 내 족보 (학습)
+  // =========================================================
+  // q: 문제(족보 원문이 있으면 원문), o: 내 화면에서 OCR로 읽힌 문제 (다음에 같은 OCR 결과와 비교용)
+  // 보기 4개 중 몇 개가 같은지 (같은 틀의 다른 문제 — "아바의 출신 국가는?" / "U2의 출신 국가는?" — 를 구별)
+  function sameChoices(c1, c2) {
+    if (!c1 || !c2) return 0;
+    const A = new Set(c1.filter(Boolean).map(norm)), B = new Set(c2.filter(Boolean).map(norm));
+    return [...A].filter(x => B.has(x)).length;
+  }
+  // 문제 속 이름·숫자·영어(예: U2, 7집)가 서로 같은지
+  const keyBits = s => (s.match(/[A-Za-z0-9]+|[+−–\-×÷=<>≤≥%]/g) || []).map(x => x.toLowerCase()).join(' ');
+  function lookupDb(q, choices) {
+    let best = null, bestS = 0, conflict=false;
+    for (const e of db) {
+      if (!['game','manual'].includes(e.src) || polarity(e.q)!==polarity(q)) continue;
+      const s = Math.max(similar(e.q, q), e.o ? similar(e.o, q) : 0);
+      if (s < 0.97) continue;
+      if (choices && choices.filter(Boolean).length >= 2) {
+        if (!choices.some(c => c && norm(c) === norm(e.a))) continue;       // 저장된 정답이 지금 보기에 있어야 함
+        if (!e.c || sameChoices(e.c, choices) < 4) continue;                 // 보기도 거의 같아야 같은 문제
+      }
+      if (keyBits(e.o || e.q) !== keyBits(q) && keyBits(e.q) !== keyBits(q)) continue;
+      const sc = s + (e.src === 'gpt' ? 0 : 0.05);   // 확인된 답을 GPT 답보다 우선
+      if(best && norm(best.a)!==norm(e.a))conflict=true;
+      if (sc > bestS) { bestS = sc; best = e; }
+    }
+    return conflict?null:best;
+  }
+  // src: 'gpt' = GPT가 고른 답(미확인). 없으면 확인된 답(게임 정답 화면·직접 고름).
+  // 확인된 답은 GPT 답을 덮어쓰지만, GPT 답은 확인된 답을 덮어쓰지 않아요.
+  function saveDb(q, a, c, o, src) {
+    const same = e => Array.isArray(e.c)&&Array.isArray(c)&&sameChoices(e.c,c)>=4&&keyBits(e.q)===keyBits(q)&&polarity(e.q)===polarity(q);
+    const old = db.find(e => (norm(e.q)===norm(q) || (o && e.o && norm(e.o)===norm(o))) && same(e));
+    if (old) {
+      if (!['game','manual'].includes(src) && ['game','manual'].includes(old.src)) return;
+      if (src === 'manual' && old.src==='game' && norm(old.a)!==norm(a) && !confirm('게임에서 확인된 정답을 수정하시겠습니까?')) return false;
+      if(norm(old.a)!==norm(a)||old.src!==src){history.push({at:Date.now(),q,previous:JSON.parse(JSON.stringify(old)),next:{a,src}});store.set('jb_history',history);}
+      old.q = q; old.a = a; old.c = c; old.t = Date.now(); if (o) old.o = o;
+      if (src) old.src = src; else delete old.src;
+    }
+    else db.push({ q, a, c, t: Date.now(), ...(o ? { o } : {}), ...(src ? { src } : {}) });
+    store.set('jb_db', db); refreshLearnChips(); return true;
+  }
+
+  // ---------------------------------------------------------
+  // 인식 학습: OCR 결과와 '맞는 글'을 단어 단위로 맞춰 보고
+  //  · 틀린 단어 → 다음부터 자동으로 고치기 (오타 교정)
+  //  · 틀린 글자 → 헷갈리는 글자로 기록 (예: 의→이). 그런 글자가 든 단어는 검색어로 덜 골라요
+  // 맞는 글은 ① 족보에서 찾은 문제 원문 ② 내가 직접 고친 문제
+  // ---------------------------------------------------------
+  let confusion = store.get('jb_conf', {}); // {OCR글자: {맞는글자: 횟수}}
+  const toks = s => (s || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 80);
+  // 진짜 오타 고침인지 확인: 글자 대부분이 같아야 하고, 이름·숫자·영어가 통째로 바뀌는 건 오타가 아님
+  // (예: "42의"→"아바의"는 다른 문제의 이름이라 배우면 안 돼요)
+  // trusted: 내가 직접 고친 글이면 영어·숫자 고침(42의→U2의)도 배워요
+  function okFix(a, b, trusted) {
+    if (similar(a, b) < (trusted ? 0.4 : 0.6)) return false;
+    const strip = s => s.replace(/[가-힣]/g, '');
+    if (!trusted && strip(a) !== strip(b) && (/[A-Za-z0-9]/.test(a) || /[A-Za-z0-9]/.test(b))) return false;
+    return true;
+  }
+  // 예전에 잘못 배운 오타 교정은 지우기
+  { let n = 0; for (const [a, b] of Object.entries(fixes)) if (!okFix(a, b)) { delete fixes[a]; n++; } if (n) store.set('jb_fixes', fixes); }
+  function learnFrom(ocrText, truth, trusted) {
+    const A = toks(ocrText), B = toks(truth);
+    if (!A.length || !B.length) return 0;
+    // 단어 단위 편집 거리(비슷한 단어끼리 짝짓기)
+    const n = A.length, m = B.length, D = [];
+    for (let i = 0; i <= n; i++) { D[i] = [i]; }
+    for (let j = 1; j <= m; j++) D[0][j] = j;
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      const sub = A[i - 1] === B[j - 1] ? 0 : 1 - similar(A[i - 1], B[j - 1]);
+      D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + sub);
+    }
+    let i = n, j = m, learned = 0;
+    while (i > 0 && j > 0) {
+      const a = A[i - 1], b = B[j - 1];
+      const sub = a === b ? 0 : 1 - similar(a, b);
+      if (Math.abs(D[i][j] - (D[i - 1][j - 1] + sub)) < 1e-9) {
+        if (a !== b && a.length >= 2 && a.length <= 30 && okFix(a, b, trusted)) {
+          if (fixes[a] !== b) { fixes[a] = b; learned++; }
+          if (a.length === b.length) for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) {
+            (confusion[a[k]] = confusion[a[k]] || {})[b[k]] = (confusion[a[k]][b[k]] || 0) + 1;
+          }
+        }
+        i--; j--;
+      } else if (D[i][j] === D[i - 1][j] + 1) i--; else j--;
+    }
+    store.set('jb_fixes', fixes); store.set('jb_conf', confusion); refreshLearnChips();
+    return learned;
+  }
+
+  // 사용자가 문제 글자를 직접 고치면 학습
+  $('question').addEventListener('change', () => {
+    if (!cur) return;
+    const edited = $('question').value.trim().replace(/\s+/g, ' ');
+    if (norm(edited) !== norm(cur.ocrQ || '')) sendCase('user_fix', cur, { question: edited, choices: [] });
+    const n = learnFrom(ocrQuestion, edited, true);
+    ++gptSeq; cur.question = edited;cur.gptN=null;cur.knownN=null;cur.gptGraded=false;cur.revealed=null;showAnswer(null,'문제를 수정했습니다','다시 확인하세요','');
+    ocrQuestion = cur.question;
+    $('query').value = quizText(cur.question, cur.choices);
+    status(n ? `고친 단어 ${n}개를 기억했어요. 다음부터 자동으로 고쳐요.` : '고친 내용을 반영했어요.');
+  });
+
+  $('btnExport').onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: 'ssabi-jokbo', v: 3, db, fixes, confusion, history }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `싸비삼촌-백업-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'ssabi-jokbo') throw new Error('싸비삼촌(싸비족보) 백업 파일이 아니에요');
+      for (const it of j.db || []) if (it&&typeof it.q==='string'&&typeof it.a==='string') saveDb(it.q, it.a, Array.isArray(it.c)?it.c:[], it.o, ['game','manual','gpt'].includes(it.src)?it.src:'legacy');
+      if(Array.isArray(j.history)){history=history.concat(j.history);store.set('jb_history',history);}
+      Object.assign(fixes, j.fixes || {}); store.set('jb_fixes', fixes);
+      for (const [w, m] of Object.entries(j.confusion || {})) for (const [r, n] of Object.entries(m)) {
+        (confusion[w] = confusion[w] || {})[r] = (confusion[w][r] || 0) + n;
+      }
+      store.set('jb_conf', confusion); refreshLearnChips();
+      status('백업을 불러왔어요.');
+    } catch (err) { status('불러오기 실패: ' + err.message, true); }
+  };
+
+  // =========================================================
+  // GPT 자동 정답 (OpenAI API · 사용자 본인 키)
+  // =========================================================
+  $('gptOn').checked = store.get('jb_gptOn', false);
+  localStorage.removeItem('jb_gptKey'); localStorage.removeItem('jb_gptImg');
+  if(!store.get('jb_model_migrated_v3',false)){store.set('jb_gptModel_v2','gpt-6-luna');store.set('jb_model_migrated_v3',true);}
+  $('gptModel').value = store.get('jb_gptModel_v2', 'gpt-6-luna');
+  let apiReady=false;
+  const gptReady = () => $('gptOn').checked && apiReady;
+  const syncGptChip = () => setChip('chipGpt', gptReady(), gptReady() ? 'GPT 켜짐' : ($('gptOn').checked ? '서버 키 확인' : 'GPT 꺼짐'));
+  $('gptOn').onchange = () => { store.set('jb_gptOn', $('gptOn').checked); syncGptChip(); };
+  $('gptModel').onchange = () => { store.set('jb_gptModel_v2', $('gptModel').value.trim() || 'gpt-6-luna'); showSpent(); };
+  syncGptChip();
+  function updateKeyState(){ $('keyState').textContent=apiReady?'키 설정됨 · 실제 인증은 연결 테스트로 확인':'키 미설정 · OCR/족보는 사용 가능'; }
+  $('openConfig').onclick=()=>{showTab('tabGpt');$('connectionSettings').scrollIntoView({behavior:'smooth',block:'center'});$('apiKeyInput').focus({preventScroll:true});};
+  $('keyShow').onclick=()=>{const el=$('apiKeyInput');el.type=el.type==='password'?'text':'password';$('keyShow').textContent=el.type==='password'?'표시':'숨기기';};
+  let keyBusy=false;
+  async function changeKey(clear=false){if(keyBusy)return;keyBusy=true;$('keyApply').disabled=$('keyClear').disabled=true;try{const j=await post('/config/key',clear?{clear:true}:{key:$('apiKeyInput').value.trim()});apiReady=j.api;syncGptChip();$('apiKeyInput').value='';$('apiKeyInput').type='password';$('keyShow').textContent='표시';updateKeyState();$('gptStatus').textContent=clear?'키 제거 완료':'키 적용 완료 · 연결 테스트를 눌러 확인하세요';}catch(e){$('gptStatus').textContent=e.message;}finally{keyBusy=false;$('keyApply').disabled=$('keyClear').disabled=false;}}
+  $('keyApply').onclick=()=>changeKey();$('keyClear').onclick=()=>changeKey(true);
+  $('apiKeyInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();changeKey();}});
+  fetch('/ping').then(r=>r.json()).then(j=>{apiReady=!!j.api;syncGptChip();updateKeyState();}).catch(()=>{$('keyState').textContent='로컬 서버 연결 확인 필요';});
+
+
+  // 쓴 금액 추정: OpenAI가 응답마다 알려주는 토큰 수 × 모델 가격 (100만 토큰당 달러, 입력/출력 · 대략값)
+  // ※ 일반 API 키로는 '남은 크레딧'을 조회할 수 없어서, 이 브라우저에서 쓴 만큼을 직접 더해요
+  const PRICE = { 'gpt-6-luna':[0.1,0.5], 'gpt-6.1-terra':[1,5], 'gpt-6.2-sol':[2,10], 'gpt-4o-mini': [0.15, 0.6], 'gpt-4.1-mini': [0.4, 1.6], 'gpt-4.1-nano': [0.1, 0.4], 'gpt-4.1': [2, 8], 'gpt-4o': [2.5, 10] };
+  const KRW = 1400;
+  let spent = store.get('jb_spent', { usd: 0, calls: 0 });
+  function priceOf(model) {
+    const m = String(model || '').toLowerCase();
+    const k = Object.keys(PRICE).sort((a, b) => b.length - a.length).find(k => m.startsWith(k));
+    return k ? PRICE[k] : null;
+  }
+  function addSpent(u, model) {
+    if (!u) return;
+    const p = priceOf(model); if (!p) { spent.calls++; store.set('jb_spent', spent); showSpent(); return; }
+    spent.usd += ((u.prompt_tokens || 0) * p[0] + (u.completion_tokens || 0) * p[1]) / 1e6;
+    spent.calls++;
+    store.set('jb_spent', spent); showSpent();
+  }
+  function showSpent() {
+    $('spentChip').textContent = `$${spent.usd.toFixed(4)} (약 ${Math.round(spent.usd * KRW).toLocaleString()}원 · ${spent.calls}회)`;
+    const b = parseFloat($('budget').value);
+    const per = spent.calls ? spent.usd / spent.calls : 0;
+    let info = per ? `한 번에 평균 약 ${(per * KRW).toFixed(2)}원.` : '';
+    if (b > 0) {
+      const left = Math.max(0, b - spent.usd);
+      info = `남은 금액 추정 $${left.toFixed(2)} (약 ${Math.round(left * KRW).toLocaleString()}원)` + (per ? ` · 앞으로 약 ${Math.floor(left / per).toLocaleString()}문제` : '') + '. ' + info;
+    }
+    if (!priceOf($('gptModel').value)) info += ' 이 모델의 단가 미등록: 비용 추정에서 제외됩니다.';
+    $('spentInfo').textContent = info + ' 다른 PC·사이트에서 쓴 건 포함되지 않아요.';
+  }
+  $('budget').value = store.get('jb_budget', '');
+  $('budget').onchange = () => { store.set('jb_budget', $('budget').value); showSpent(); };
+  $('btnSpentReset').onclick = () => { if (confirm('쓴 금액 기록을 0으로 할까요? (충전했을 때 쓰세요)')) { spent = { usd: 0, calls: 0 }; store.set('jb_spent', spent); showSpent(); } };
+  showSpent();
+  $('daycap').value=store.get('jb_daycap',0);
+  async function refreshUsage(){try{const j=await(await fetch('/ping')).json();apiReady=!!j.api;syncGptChip();updateKeyState();$('dailyUsage').textContent=`오늘 추정 $${j.usage.usd.toFixed(5)} · ${j.usage.calls}회 · 평균 성공 응답 ${j.usage.ms}ms`; }catch{apiReady=false;syncGptChip();$('keyState').textContent='서버 연결 끊김';$('dailyUsage').textContent='서버 연결 끊김';}}
+  $('saveCap').onclick=async()=>{const v=Number($('daycap').value);if(!Number.isFinite(v)||v<0){$('dailyUsage').textContent='0 이상의 숫자를 입력하세요';return;}try{await post('/store',{key:'jb_daycap',value:v});localStorage.setItem('jb_daycap',JSON.stringify(v));await refreshUsage();}catch(e){$('dailyUsage').textContent=e.message;}};
+  refreshUsage();setInterval(refreshUsage,10000);
+
+  let gptSeq = 0;
+  // 문제와 보기의 텍스트만 전송
+  async function callGpt(text) {
+    const r=await fetch('/answer',{method:'POST',headers:{'Content-Type':'application/json','X-Local-Token':'__LOCAL_TOKEN__'},body:JSON.stringify({text,model:$('gptModel').value.trim()||'gpt-6-luna'}),signal:AbortSignal.timeout(20000)});
+    const j=await r.json(); if(!r.ok||!j.ok) throw new Error(j.error||'API 오류');
+    addSpent(j.usage,j.model); refreshUsage(); if(!Number.isInteger(j.n)||j.n<1||j.n>4) throw new Error('응답 번호 확인 실패'); return j.n;
+  }
+  let pendingGpt=null;
+  // GPT 답 캐시 (미확인 답이라 족보와 별도 · 이 브라우저에만 저장 · 최대 3000개)
+  let gptCache = store.get('jb_gptCache', {}); if (!gptCache || typeof gptCache !== 'object' || Array.isArray(gptCache)) gptCache = {};
+  const gptCacheKey = (q, ch) => norm(q) + '#' + ch.map(norm).sort().join('|');
+  function saveGptCache() { const k = Object.keys(gptCache); if (k.length > 3000) for (const x of k.slice(0, k.length - 3000)) delete gptCache[x]; store.set('jb_gptCache', gptCache); }
+  async function askGpt() {
+    $('gptLine').textContent = '';
+    if (!cur || cur.choices.filter(Boolean).length < 4) return;
+    if (!apiReady) { $('gptLine').textContent = 'GPT: HTML 설정에서 API 키를 적용하세요'; return; }
+    if(pendingGpt){const next=cur;$('gptLine').textContent='기존 요청 종료 대기…';try{await pendingGpt;}catch{}if(cur===next&&!next.revealed&&!next.knownN&&!pendingGpt)return askGpt();return;}
+    const seq = ++gptSeq, ch = cur.choices.slice();
+    const text = $('query').value.trim() || quizText(cur.question, ch);
+    const current=cur; $('gptLine').textContent = 'GPT에게 물어보는 중…';
+    const t0 = performance.now();
+    // 예전에 GPT가 답한 똑같은 문제(보기 순서만 달라도)면 API를 다시 부르지 않고 즉시 표시
+    const ck = gptCacheKey(cur.question, ch), cachedAns = gptCache[ck];
+    const cachedN = cachedAns ? ch.findIndex(c => norm(c) === cachedAns) + 1 : 0;
+    try {
+      let n, fromCache = false;
+      if (cachedN) { n = cachedN; fromCache = true; }
+      else { pendingGpt=callGpt(text); n = await pendingGpt; if (ch[n-1]) { gptCache[ck] = norm(ch[n-1]); saveGptCache(); } }
+      if (seq !== gptSeq || cur !== current) return; // 그 사이 문제가 바뀜
+      cur.gptN = n;
+      if (cur.knownN) gradeGpt(cur.knownN);   // 이미 정답을 알고 있으면 바로 채점
+      // 확인된 답만 저장
+      // 미확인 GPT 답은 족보에 저장하지 않음
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      $('gptLine').innerHTML = '';
+      const b = document.createElement('b'); b.textContent = `${n}번 ${ch[n - 1] || ''}`;
+      $('gptLine').append('GPT 추천 ', b, fromCache ? ' · 이전 GPT 답 재사용 (API 안 씀)' : ` · ${sec}초 · 맞으면 그 보기를 눌러 저장하세요`);
+      if (!cur.revealed && (!$('answer').classList.contains('found') || $('ansFrom').textContent.startsWith('GPT'))) {
+        current.shown = { n, from: 'gpt' };
+        showAnswer(n, ch[n - 1], 'GPT 추천 (미확인 · 직접 선택)', 'found');
+      }
+    } catch (e) {
+      if (seq === gptSeq && cur === current) {
+        $('gptLine').textContent = 'GPT: ' + e.message;
+        if (!$('answer').classList.contains('found')) showAnswer(null, 'GPT가 답하지 못했어요', e.message, '');
+        if (isBillingError(e.message)) offerBilling(e.message);
+      }
+    } finally {pendingGpt=null;refreshUsage();}
+  }
+  $('btnAsk').onclick = () => { if (!cur) { status('먼저 문제를 인식해 주세요.', true); return; } if(pendingGpt)return; showAnswer(null, 'GPT에게 묻는 중…', '', 'wait'); askGpt(); };
+
+  // GPT 정답률 기록: 게임 정답 화면 · 내 족보 · 직접 고른 답으로 GPT가 맞았는지 채점
+  let gptStats = store.get('jb_gptStats', { ok: 0, n: 0 });
+  function showGptStats() {
+    $('gptStats').textContent = gptStats.n ? `GPT 정답률 ${Math.round(gptStats.ok / gptStats.n * 100)}% (${gptStats.ok}/${gptStats.n})` : 'GPT 정답률: 아직 기록 없음';
+    $('gptStats').classList.toggle('ok', gptStats.n > 0);
+  }
+  function gradeGpt(n) {
+    if (!cur || !n) return;
+    cur.knownN = n;
+    if (!cur.gptN || cur.gptGraded) return;
+    cur.gptGraded = true;
+    gptStats.n++; if (cur.gptN === n) gptStats.ok++;
+    store.set('jb_gptStats', gptStats); showGptStats();
+  }
+  showGptStats();
+
+  $('gptTest').onclick = async () => {
+    if(!apiReady){$('gptStatus').textContent='먼저 API 키를 적용하세요';return;}
+    $('gptStatus').textContent = '테스트 중…';
+    try {
+      const n = await callGpt(quizText('대한민국의 수도는?', ['부산', '서울', '대구', '인천']), null);
+      $('gptStatus').textContent = n === 2 ? '✅ 연결됐어요' : `연결은 됐는데 답이 ${n}번이래요`;
+    } catch (e) { $('gptStatus').textContent = '❌ ' + e.message; if (isBillingError(e.message)) offerBilling('❌ ' + e.message); }
+  };
+
+  $('btnReset').onclick = async () => {
+    if (!confirm('내 족보, 오타 교정, GPT 정답률 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
+    try{await saveQueue;await post('/backup',{});}catch(e){status('백업 실패로 초기화를 취소했습니다: '+e.message,true);return;}
+    db = []; fixes = {}; confusion = {}; gptStats = { ok: 0, n: 0 };
+    store.set('jb_db', db); store.set('jb_fixes', fixes); store.set('jb_conf', confusion); store.set('jb_gptStats', gptStats);
+    refreshLearnChips(); showGptStats();
+  };
+
+  // =========================================================
+  // 버튼 / 단축키 / 자동
+  // =========================================================
+  $('btnGo').onclick = () => recognize(false);
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.repeat) return;
+    const el = document.activeElement, tag = el?.tagName;
+    // 글자 입력칸·선택 상자에서는 원래대로 공백/열기
+    if (['TEXTAREA', 'SELECT'].includes(tag) || (tag === 'INPUT' && el.type !== 'checkbox')) return;
+    // 버튼에 포커스가 있어도 그 버튼을 누르지 않고 인식하게
+    e.preventDefault(); if (tag === 'BUTTON' || tag === 'INPUT') el.blur();
+    if (busy) { status('아직 읽는 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+    recognize(false);
+  });
+  document.addEventListener('keyup', e => { if (e.code === 'Space' && document.activeElement === document.body) e.preventDefault(); });
+  // 자동 인식: OCR을 계속 돌리지 않고, 문제 칸 화면이 바뀌었다가 멈췄을 때만 한 번 인식
+  let autoTimer = null, lastThumb = null, changed = false, stableCount = 0, changedSince = 0, lastPanelRefresh=0;
+  const thumbCanvas = document.createElement('canvas');
+  function thumb() {
+    const el = srcEl(); if (!el) return null;
+    const [W, H] = srcSize(); if (!W || !H) return null;
+    const g = (autoPanel ? autoRect : region) || { x: 0, y: 0, w: 1, h: 1 };
+    const TW = 160, TH = 80; // 글자 바뀐 것도 잡을 만큼 충분히 크게
+    thumbCanvas.width = TW; thumbCanvas.height = TH;
+    const x = thumbCanvas.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(el, g.x * W, g.y * H, g.w * W, g.h * H, 0, 0, TW, TH);
+    const d = x.getImageData(0, 0, TW, TH).data, a = new Uint8Array(TW * TH);
+    for (let i = 0, k = 0; k < a.length; i += 4, k++) a[k] = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    return a;
+  }
+  function autoTick() {
+    if (!busy && autoPanel && Date.now()-lastPanelRefresh>1200 && srcEl()) { lastPanelRefresh=Date.now(); const r=findBlueBox(srcEl(),...srcSize()); if(r)autoRect=r; }
+    const t = thumb(); if (!t) return;
+    // 평균이 아니라 '크게 바뀐 점의 개수'로 판단 → 보기 한 줄만 새로 떠도 잡아요
+    let cnt = 0;
+    if (lastThumb) for (let i = 0; i < t.length; i++) if (Math.abs(t[i] - lastThumb[i]) > 30) cnt++;
+    const isChange = !lastThumb || cnt / t.length > 0.003;
+    lastThumb = t;
+    if (isChange) { if (!changed) changedSince = Date.now(); changed = true; stableCount = 0; }
+    else if (changed) stableCount++;
+    if (busy || selfTesting) return;
+    // 화면이 바뀐 뒤 한 번(0.2초) 그대로면 바로 인식 (지직거리는 화면처럼 계속 움직이면 2.5초마다)
+    if (changed && (stableCount >= 1 || Date.now() - changedSince > 2500)) {
+      changed = false; stableCount = 0;
+      recognize(true);
+    } else if (recheckUntil > Date.now() && Date.now() - lastOcrAt > 1200) {
+      recognize(true); // 문제는 떴는데 보기가 아직이면 잠깐 동안 다시 확인
+    }
+  }
+  // 게임 창을 보고 있어서 이 탭이 뒤로 가도 멈추지 않게, 타이머를 백그라운드 워커에서 돌려요
+  const ticker = new Worker(URL.createObjectURL(new Blob(
+    ['let t=null;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),e.data)}'],
+    { type: 'text/javascript' })));
+  // 자동 인식(화면 읽기만 · 게임에 입력은 전혀 안 함): 0.2초 간격
+  ticker.onmessage = () => { if (autoTimer) autoTick(); };
+  function syncTicker(){ ticker.postMessage(autoTimer ? 200 : 0); }
+  function setAuto(on) {
+    $('auto').checked = on;
+    autoTimer = on || null;
+    syncTicker();
+    if (on) { warmOcr(); lastThumb = null; changed = true; changedSince = Date.now(); stableCount = 0; status('자동 인식 켜짐 · 문제 칸 화면이 바뀌면 인식해요'); }
+  }
+  $('auto').onchange = e => setAuto(e.target.checked);
+
+  // 영역 지정(직접 지정) 취소: 버튼 또는 ESC
+  function cancelPick(){if(!picking)return;picking=false;pickUI(false);$('regionInfo').textContent='영역 지정을 취소했어요.';}
+  $('pickCancel').onclick=cancelPick;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')cancelPick();});
+
+  setSource(null);
+  refreshLearnChips();
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    $('btnGame').disabled = true;
+    status('이 브라우저에서는 화면 공유를 쓸 수 없어요. PC의 크롬이나 엣지로 열어주세요. (이미지 열기/붙여넣기는 돼요)', true);
+  }
+
+  // 테스트용
+  window.__jb = { syncTicker, ocrByLine, getWorker, lookupDb,saveDb,store,loadImage, recognize, parseQuiz, matchChoice, learnFrom, askGpt, get cur() { return cur; }, setRegion: r => { region = r; drawSel(); } };
+})();
+</script>
+</body>
+</html>

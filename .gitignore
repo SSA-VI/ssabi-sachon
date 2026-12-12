@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+틀린문제_학습/
+*.sqlite3*
