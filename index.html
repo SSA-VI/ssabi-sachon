@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>싸비삼촌</title>
+<title>싸비사촌</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root{
@@ -116,7 +116,7 @@
 </head>
 <body>
 <header>
-  <div class="logo"><div class="mark">삼</div><h1>싸비삼촌</h1></div>
+  <div class="logo"><div class="mark">사</div><h1>싸비사촌</h1></div>
   <div class="pills">
     <span class="pill" id="chipGame">게임 화면 꺼짐</span>
     <span class="pill" id="chipGpt">GPT 꺼짐</span>
@@ -258,7 +258,7 @@
     </div>
   </div>
 </main>
-<footer>싸비삼촌 · 비공식 팬 도우미 · 게임에 클릭·입력을 하지 않고 정답만 보여줘요 · 화면은 내 PC 안에서만 읽어요 (GPT를 켜면 문제 텍스트가 OpenAI로 전송돼요)</footer>
+<footer>싸비사촌 · 비공식 팬 도우미 · 게임에 클릭·입력을 하지 않고 정답만 보여줘요 · 화면은 내 PC 안에서만 읽어요 (GPT를 켜면 문제 텍스트가 OpenAI로 전송돼요)</footer>
 
 <script>
 (() => {
@@ -396,7 +396,7 @@
       miniWin = await documentPictureInPicture.requestWindow({ width: 300, height: 210 });
     } catch (e) { status('미니 창을 못 열었어요: ' + e.message, true); return; }
     const d = miniWin.document;
-    d.head.innerHTML = `<meta charset="utf-8"><title>싸비삼촌</title><style>${MINI_CSS}</style>`;
+    d.head.innerHTML = `<meta charset="utf-8"><title>싸비사촌</title><style>${MINI_CSS}</style>`;
     d.body.innerHTML = `<div id="m"><div id="n">-</div><div id="t"></div><div id="f"></div></div>
       <div class="r"><button id="go" class="p">인식 (Space)</button></div><div id="s"></div>`;
     d.getElementById('go').onclick = () => recognize(false);
@@ -860,7 +860,7 @@
       if (gptReady()) { showAnswer(null, 'GPT에게 묻는 중…', '', 'wait'); askGpt(); }
       else {
         showAnswer(null, '족보에 없는 문제예요', 'GPT·비용 탭에서 키를 넣고 GPT를 켜면 정답이 자동으로 나와요', 'wait');
-        if (fromAuto) { document.title = '🔔 새 문제!'; setTimeout(() => document.title = '싸비삼촌', 2500); }
+        if (fromAuto) { document.title = '🔔 새 문제!'; setTimeout(() => document.title = '싸비사촌', 2500); }
       }
     } catch (e) {
       status('OCR 오류: ' + e.message, true);
@@ -1055,14 +1055,14 @@
   $('btnExport').onclick = () => {
     const blob = new Blob([JSON.stringify({ app: 'ssabi-jokbo', v: 3, db, fixes, confusion, history }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `싸비삼촌-백업-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    a.download = `싸비사촌-백업-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('importFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (j.app !== 'ssabi-jokbo') throw new Error('싸비삼촌(싸비족보) 백업 파일이 아니에요');
+      if (j.app !== 'ssabi-jokbo') throw new Error('싸비사촌(싸비족보) 백업 파일이 아니에요');
       for (const it of j.db || []) if (it&&typeof it.q==='string'&&typeof it.a==='string') saveDb(it.q, it.a, Array.isArray(it.c)?it.c:[], it.o, ['game','manual','gpt'].includes(it.src)?it.src:'legacy');
       if(Array.isArray(j.history)){history=history.concat(j.history);store.set('jb_history',history);}
       Object.assign(fixes, j.fixes || {}); store.set('jb_fixes', fixes);
