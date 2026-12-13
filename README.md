@@ -9,7 +9,7 @@
 
 ## 바로 열기
 
-👉 **https://ssa-vi.github.io/ssabi-samchon/** (PC 크롬·엣지)
+👉 **https://ssa-vi.github.io/ssabi-sachon/** (PC 크롬·엣지)
 
 1. **게임 화면 공유** → 게임 창 선택
 2. `Space` 또는 「문제 인식하기」 (「자동 인식」을 켜면 화면이 바뀔 때마다 알아서 읽어요)
