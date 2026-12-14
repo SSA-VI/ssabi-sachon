@@ -2,7 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 echo [싸비사촌] 설치를 시작해요 (처음 한 번만)
-where python >nul 2>nul
+python -c "import sys" >nul 2>nul
 if errorlevel 1 (
   echo 파이썬이 없어서 설치해요...
   winget install -e --id Python.Python.3.13 --scope user

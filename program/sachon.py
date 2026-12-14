@@ -15,7 +15,7 @@ DATA = APPDIR / 'data'
 DATA.mkdir(exist_ok=True)
 sys.path.insert(0, str(ROOT))
 
-import numpy as np, cv2  # noqa: E402
+import numpy as np  # noqa: E402
 import capture, quiz  # noqa: E402
 
 BILLING_URL = 'https://platform.openai.com/settings/organization/billing/overview'
@@ -498,7 +498,7 @@ class App:
         H, W = img.shape[:2]
         sw, sh = self.root.winfo_screenwidth() * 0.85, self.root.winfo_screenheight() * 0.8
         k = min(1.0, sw / W, sh / H)
-        pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB)).resize((int(W * k), int(H * k)))
+        pil = Image.fromarray(np.ascontiguousarray(img[:, :, ::-1])).resize((int(W * k), int(H * k)))
         top = tk.Toplevel(self.root); top.title('문제 칸을 드래그로 감싸세요 (ESC 취소)'); top.attributes('-topmost', True); top.configure(bg=BG)
         ph = ImageTk.PhotoImage(pil)
         cv = tk.Canvas(top, width=pil.width, height=pil.height, highlightthickness=0, cursor='crosshair'); cv.pack()

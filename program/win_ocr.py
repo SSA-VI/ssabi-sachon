@@ -2,7 +2,8 @@
 화면 전체 1680x1088 기준 약 0.15~0.25초. 결과: 줄 목록 [{text, x, y, w, h, words:[{text,x,y,w,h}]}]
 """
 import asyncio, threading
-import numpy as np, cv2
+import numpy as np
+from PIL import Image
 
 try:
     from winrt.windows.media.ocr import OcrEngine
@@ -35,11 +36,13 @@ class WinOcr:
     def read(self, img, scale=1.0):
         """img: BGR numpy. scale≠1이면 키우거나 줄여 읽고 좌표는 원래 크기로 돌려줌."""
         if scale != 1.0:
-            img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA)
+            h0, w0 = img.shape[:2]
+            img = np.asarray(Image.fromarray(np.ascontiguousarray(img)).resize(
+                (max(1, round(w0 * scale)), max(1, round(h0 * scale))), Image.BICUBIC if scale > 1 else Image.BOX))
         h, w = img.shape[:2]
         if w < 40 or h < 40:   # Windows OCR은 너무 작은 이미지를 거부 → 여백을 붙여 키움
             pad = np.full((max(h, 40), max(w, 40), 3), 255, np.uint8); pad[:h, :w] = img; img = pad; h, w = img.shape[:2]
-        bgra = cv2.cvtColor(img, cv2.COLOR_BGR2BGRA)
+        bgra = np.concatenate([img, np.full((h, w, 1), 255, np.uint8)], axis=2)
         with self.lock:
             r = self.loop.run_until_complete(self._run(bgra, w, h))
         out = []
