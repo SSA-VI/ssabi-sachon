@@ -3,3 +3,4 @@ __pycache__/
 틀린문제_학습/
 *.sqlite3*
 _local_server/
+program/data/
