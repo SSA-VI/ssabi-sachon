@@ -22,6 +22,13 @@
 - 브라우저판 족보는 「족보 → JSON 백업 저장」 후 프로그램의 「족보 파일 가져오기」로 옮겨요.
 - API 키·족보·사용량은 프로그램 폴더의 `app\data` 안에만 저장돼요. (용량 약 37MB · 압축 풀면 약 90MB)
 
+## 🍎 맥 버전
+
+1. 👉 **[SSABI_SACHON_MAC.zip 받기](https://github.com/SSA-VI/ssabi-sachon/releases/latest/download/SSABI_SACHON_MAC.zip)** → 압축 풀기
+2. **START.command** 우클릭 → 「열기」 (처음 한 번은 부품 받느라 1~3분)
+3. 시스템 설정 → 개인정보 보호 및 보안 → **화면 기록**, **입력 모니터링**에서 「터미널」 켜기
+4. **F7 = 멈춤 / 다시 시작** (맥북은 fn + F7) · macOS 13 이상
+
 ## 바로 열기 (브라우저판)
 
 👉 **https://ssa-vi.github.io/ssabi-sachon/** (PC 크롬·엣지)

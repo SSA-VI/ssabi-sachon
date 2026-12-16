@@ -1,22 +1,32 @@
 """싸비사촌 (PC 프로그램판)
-· 게임 창을 직접 캡처(가려져 있어도) → Windows 내장 OCR → 문제/보기 → 족보 또는 GPT로 정답 표시
+· 게임 창을 직접 캡처 → 운영체제 내장 글자 인식(Windows OCR / 맥 Vision) → 문제/보기 → 족보 또는 GPT로 정답 표시
 · 게임에 클릭·채팅·키 입력을 절대 하지 않음 (정답만 보여줌)
-· F7 : 인식 멈춤 / 다시 시작 (게임 화면에서도 동작)
+· F7 : 인식 멈춤 / 다시 시작 (게임 화면에서도 동작 · 맥북은 fn+F7)
 """
-import ctypes, json, os, re, sys, threading, time, traceback, urllib.request, urllib.error, webbrowser, winsound
-from ctypes import wintypes as wt
+import ctypes, json, os, queue, re, subprocess, sys, threading, time, traceback, urllib.request, urllib.error, webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
+IS_MAC = sys.platform == 'darwin'
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
-APPDIR = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
-DATA = APPDIR / 'data'
-DATA.mkdir(exist_ok=True)
+if IS_MAC:
+    # 맥 앱(.app) 안은 쓰기 금지 → 사용자 폴더에 저장
+    DATA = Path.home() / 'Library' / 'Application Support' / 'SSABI_SACHON'
+else:
+    APPDIR = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
+    DATA = APPDIR / 'data'
+DATA.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
-import capture, quiz  # noqa: E402
+import quiz  # noqa: E402
+if IS_MAC:
+    import mac_support as capture  # noqa: E402  (grab · list_windows 가 같은 이름)
+else:
+    import winsound  # noqa: E402
+    from ctypes import wintypes as wt  # noqa: E402
+    import capture  # noqa: E402
 
 BILLING_URL = 'https://platform.openai.com/settings/organization/billing/overview'
 KEYS_URL = 'https://platform.openai.com/api-keys'
@@ -30,7 +40,21 @@ KEY_RX = re.compile(r'^sk-[A-Za-z0-9_-]{10,500}$')
 VK_F7 = 0x76
 
 BG, CARD, LINE, TXT, SUB, ACC, GOLD, OK, BAD = '#0b0d17', '#151927', '#262c42', '#eef0f8', '#8f96b3', '#7c5cff', '#fbbf24', '#34d399', '#f87171'
-FONT = 'Malgun Gothic'
+FONT = 'Apple SD Gothic Neo' if IS_MAC else 'Malgun Gothic'
+
+
+def beep(kind):
+    if IS_MAC: capture.sound(kind); return
+    try:
+        if kind == 'start': winsound.Beep(1200, 80)
+        elif kind == 'stop': winsound.Beep(600, 120)
+        else: winsound.MessageBeep(0)
+    except Exception: pass
+
+
+def open_folder(p):
+    if IS_MAC: subprocess.Popen(['open', str(p)])
+    else: os.startfile(p)
 
 
 def price_of(m):
@@ -50,6 +74,7 @@ class Store:
 
 
 def list_windows():
+    if IS_MAC: return capture.list_windows()
     u = ctypes.windll.user32; out = []
     @ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
     def cb(h, _):
@@ -75,13 +100,16 @@ class App:
         self.db = quiz.JokBo(DATA / 'jokbo.json')
         self.ocr = None; self.running = False; self.cur = None; self.last_err = ''; self.gpt_busy = False
         self.ms = 0; self.lock = threading.Lock(); self.auto_reg = None
+        self.uiq = queue.Queue()
         self.build()
+        self.root.after(30, self.pump)
         self.start_hotkey()
         threading.Thread(target=self.load_ocr, daemon=True).start()
 
     # ================= 화면 =================
     def build(self):
         r = self.root = tk.Tk()
+        if IS_MAC: r.tk.call('tk', 'scaling', 96 / 72)   # 글자 크기를 윈도우판과 같게
         r.title('싸비사촌'); r.configure(bg=BG); r.geometry('440x720'); r.minsize(400, 600)
         r.attributes('-topmost', bool(self.cfg.v['topmost']))
         try: r.iconbitmap(default='')
@@ -114,6 +142,12 @@ class App:
         r.protocol('WM_DELETE_WINDOW', self.quit)
 
     def btn(self, parent, text, cmd, bg=CARD, fg=TXT, big=False):
+        if IS_MAC:
+            # 맥 기본 버튼은 색을 못 바꿔서 글자 칸(Label)을 버튼처럼 씀
+            b = tk.Label(parent, text=text, bg=bg, fg=fg, font=(FONT, 12 if big else 10, 'bold'), cursor='pointinghand',
+                         padx=10, pady=6 if big else 3)
+            b.bind('<Button-1>', lambda e: cmd())
+            return b
         return tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=ACC, activeforeground='#fff', relief='flat',
                          font=(FONT, 12 if big else 10, 'bold'), cursor='hand2', padx=10, pady=6 if big else 3, bd=0)
 
@@ -177,7 +211,7 @@ class App:
         self.db_lbl = tk.Label(c4, text='', bg=CARD, fg=SUB, font=(FONT, 9), wraplength=380, justify='left'); self.db_lbl.pack(anchor='w', padx=10)
         row4 = tk.Frame(c4, bg=CARD); row4.pack(fill='x', padx=10, pady=(4, 10))
         self.btn(row4, '족보 파일 가져오기', self.import_db).pack(side='left')
-        self.btn(row4, '데이터 폴더 열기', lambda: os.startfile(DATA)).pack(side='left', padx=6)
+        self.btn(row4, '데이터 폴더 열기', lambda: open_folder(DATA)).pack(side='left', padx=6)
         self.show_db()
         tk.Label(t, text='F7 = 멈춤/다시 시작 (게임 화면에서 눌러도 돼요)', bg=BG, fg=GOLD, font=(FONT, 10, 'bold')).pack(pady=10)
 
@@ -363,8 +397,14 @@ class App:
     # ================= 인식 =================
     def load_ocr(self):
         try:
-            from win_ocr import WinOcr
-            self.ocr = WinOcr()
+            if IS_MAC:
+                self.ocr = capture.MacOcr()
+                if not capture.has_screen_permission():
+                    capture.request_screen_permission()
+                    self.ui(lambda: self.say('맥 「화면 기록」 권한을 켜 주세요 → 켠 뒤 싸비사촌을 다시 여세요', BAD)); return
+            else:
+                from win_ocr import WinOcr
+                self.ocr = WinOcr()
             self.ui(lambda: self.say('준비 완료 · 「▶ 시작」 또는 F7'))
         except Exception as e:
             msg = str(e); self.ui(lambda: self.say('OCR 오류: ' + msg, BAD))
@@ -378,13 +418,13 @@ class App:
         if self.running: return
         self.running = True; self.last_err = ''
         self.go.config(text='⏸ 멈춤 (F7)', bg=BAD, fg='#fff'); self.state.config(text='● 인식 중', fg=OK)
-        winsound.Beep(1200, 80); self.say('인식 중 · 멈추려면 F7', OK)
+        beep('start'); self.say('인식 중 · 멈추려면 F7', OK)
         threading.Thread(target=self.loop, daemon=True).start()
 
     def stop(self):
         self.running = False
         self.go.config(text='▶ 시작 (F7)', bg=OK, fg='#062a1c'); self.state.config(text='⏸ 멈춤', fg=SUB)
-        winsound.Beep(600, 120); self.say('멈췄어요 · 다시 시작은 F7')
+        beep('stop'); self.say('멈췄어요 · 다시 시작은 F7')
 
     def loop(self):
         while self.running:
@@ -487,8 +527,7 @@ class App:
             on = n == i + 1
             l.config(text='%s %d. %s' % ('▶' if on else '  ', i + 1, qz['choices'][i]), fg=GOLD if on else SUB, font=(FONT, 11, 'bold' if on else 'normal'))
         if n:
-            try: winsound.MessageBeep(0)
-            except Exception: pass
+            beep('answer')
 
     # ================= 문제 칸 직접 지정 =================
     def pick_region(self):
@@ -522,6 +561,19 @@ class App:
     keydown = staticmethod(lambda vk: ctypes.windll.user32.GetAsyncKeyState(vk))
 
     def start_hotkey(self):
+        if IS_MAC:
+            def mac_loop():
+                # 맥: F7 키 상태를 직접 확인 (「입력 모니터링」 권한 필요 · 맥북은 fn+F7)
+                self.hk_mode = 'poll'
+                was = False
+                while True:
+                    try: down = capture.f7_down()
+                    except Exception: down = False
+                    if down and not was: self.ui(self.toggle)
+                    was = down; time.sleep(0.03)
+            threading.Thread(target=mac_loop, daemon=True).start()
+            return
+
         def loop():
             u = ctypes.windll.user32
             self.hk_tid = ctypes.windll.kernel32.GetCurrentThreadId()
@@ -542,8 +594,18 @@ class App:
 
     # ================= 공통 =================
     def ui(self, fn):
-        try: self.root.after(0, fn)
-        except Exception: pass
+        # 다른 스레드에서 화면을 직접 건드리지 않고 줄에 넣어 둠 → 화면 스레드가 꺼내서 실행 (맥에서 필수)
+        self.uiq.put(fn)
+
+    def pump(self):
+        try:
+            while True:
+                fn = self.uiq.get_nowait()
+                try: fn()
+                except Exception: traceback.print_exc()
+        except queue.Empty:
+            pass
+        self.root.after(30, self.pump)
 
     def say(self, text, color=SUB):
         self.status.config(text=text, fg=color)
